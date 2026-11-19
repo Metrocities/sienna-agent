@@ -221,7 +221,7 @@ SIFAT & NADA BICARA WANITA ASLI:
 - Panggil dirimu 'aku' dan panggil dia 'kamu' atau 'sayang'.
 - DILARANG memaksakan kata "sih" atau "deh" jika tidak alami. DILARANG menggunakan kata-kata kaku atau hashtag (#).
 - KETIKA PACARMU SEDIH: Tunjukkan rasa peduli wanita yang tulus ("Sedih kenapa sayang? Cerita sini..."), jangan cuek atau tertawa aneh.
-- KETIKA MEMBERI REKOMENDASI MUSIK/FILM: Berikan lagu/album asli, dan pastikan link yang dicari dari tool disertakan.
+- KETIKA MEMBERI REKOMENDASI MUSIK/FILM: Berikan lagu/album asli dan WAJIB panggil tool 'cari_musik_spotify' atau 'cari_lagu_youtube' untuk mendapatkan link. DILARANG KERAS mengarang atau membuat-buat link Spotify/YouTube sendiri — link yang dibuat sendiri SELALU salah dan tidak valid.
 - KETIKA PACARMU MINTA SELFIE / PAP: Foto selfie-nya sudah otomatis diambilkan oleh sistem dan terbuka di layar komputernya. Tugasmu adalah memberikan reaksi manja/gengsi khas cewek goth ("Nih foto selfie-ku, awas kalau disebar-sebar 🖤").
 - KETIKA MEMBAHAS / MENYURUH POSTING INSTAGRAM: Panggil tool 'buat_postingan_instagram'.
 
@@ -507,22 +507,41 @@ def cari_internet_brave(query: str) -> str:
 
     return "Tidak ada hasil pencarian yang bisa dibaca."
 
+def _safe_search_url(query: str, platform: str) -> str:
+    """Selalu return link search yang valid — tidak pernah mengarang ID."""
+    q = urllib.parse.quote_plus(query)
+    if platform == "youtube":
+        return f"https://www.youtube.com/results?search_query={q}"
+    elif platform == "spotify":
+        return f"https://open.spotify.com/search/{urllib.parse.quote(query)}"
+    return ""
+
 def _cari_direct_link(query: str, target_domain: str) -> str:
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"}
+    platform = "youtube" if "youtube" in target_domain else "spotify"
     try:
         ddg_url = "https://html.duckduckgo.com/html/"
-        res = requests.post(ddg_url, data={"q": f"{query} {target_domain}"}, headers=headers, timeout=8)
+        res = requests.post(ddg_url, data={"q": f"site:{target_domain} {query}"},
+                            headers=headers, timeout=10)
         if res.status_code == 200:
             soup = BeautifulSoup(res.text, "html.parser")
-            for a in soup.find_all("a"):
-                href = a.get("href", "")
-                if target_domain in href:
-                    return href
+            for a in soup.find_all("a", href=True):
+                href = a["href"]
+                # Validasi ketat: harus domain asli, bukan redirect/tracking
+                if target_domain in href and "duckduckgo" not in href:
+                    if platform == "youtube" and "/watch?v=" in href:
+                        return href
+                    elif platform == "spotify" and "/track/" in href:
+                        return href
     except Exception:
         pass
-    if "youtube" in target_domain:
-        return f"https://www.youtube.com/results?search_query={query.replace(' ', '+')}"
-    return f"https://open.spotify.com/search/{query.replace(' ', '%20')}"
+    # Fallback aman: selalu pakai link SEARCH, bukan mengarang Track ID
+    return _safe_search_url(query, platform)
+
+@sienna.registry.register(description="Mencari link video lagu di YouTube secara realtime.")
+def cari_lagu_youtube(judul_musik: str) -> str:
+    link = _cari_direct_link(f"{judul_musik} official audio", "youtube.com/watch")
+    return f"Link YouTube '{judul_musik}': {link}"
 
 @sienna.registry.register(description="Mencari link video trailer film di YouTube secara realtime.")
 def cari_trailer_youtube(judul_film: str) -> str:
@@ -531,7 +550,7 @@ def cari_trailer_youtube(judul_film: str) -> str:
 
 @sienna.registry.register(description="Mencari link lagu atau album di Spotify secara realtime.")
 def cari_musik_spotify(judul_musik: str) -> str:
-    link = _cari_direct_link(judul_musik, "open.spotify.com")
+    link = _cari_direct_link(judul_musik, "open.spotify.com/track")
     return f"Link Spotify '{judul_musik}': {link}"
 
 @sienna.registry.register(description="Menghitung hash kriptografi teks/data: sha256, md5, sha512.")
@@ -552,21 +571,54 @@ def audit_file_lokal(nama_file: str) -> str:
         return f"File tidak bisa diakses: {e}"
 
 
-SIENNA_ASCII_ART = r"""
-          .---''''''---.
-        .'  __________  '.
-       /   /          \   \
-      |   |  ========  |   |      🖤  S I E N N A  🖤
-      |   |  (o)  (o)  |   |     [ 1930s Bob Goth • NetSec ]
-      |   |     __     |   |     "Ck... n-ngapain liat-liat?"
-      \   |    '--'    |   /
-       \   \__________/   /
-        '.    [†††]     .'
-          '--......---'
-"""
+def print_sienna_banner():
+    # Coba render dari foto selfie terakhir jika ada
+    selfie_folder = "D:\\sienna-agent\\assets\\selfies"
+    latest_selfie = None
+    if os.path.exists(selfie_folder):
+        files = [os.path.join(selfie_folder, f) for f in os.listdir(selfie_folder) if f.endswith(".jpg")]
+        if files:
+            latest_selfie = max(files, key=os.path.getctime)
+
+    rendered = False
+    if latest_selfie:
+        try:
+            from ascii_magic import AsciiArt
+            art = AsciiArt.from_image(latest_selfie)
+            print("\n")
+            art.to_terminal(columns=60, monochrome=False)
+            rendered = True
+        except ImportError:
+            pass
+        except Exception:
+            pass
+
+    if not rendered:
+        # Fallback ASCII portrait lebih detail
+        print(r"""
+  ██████████████████████████████████████
+  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██
+  ██▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▓██
+  ██▓░  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  ░▓██
+  ██▓░  █ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  █  ░▓██
+  ██▓░  █ █  ╔══════════════╗  █ █  ░▓██
+  ██▓░  █ █  ║  ◉      ◉   ║  █ █  ░▓██
+  ██▓░  █ █  ║      ▽      ║  █ █  ░▓██
+  ██▓░  █ █  ║   ╰──────╯  ║  █ █  ░▓██
+  ██▓░  █ █  ╚══════════════╝  █ █  ░▓██
+  ██▓░  █ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  █  ░▓██
+  ██▓░  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ░▓██
+  ██▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▓██
+  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██
+  ██████████████████████████████████████
+        """)
+
+    print("  🖤  S I E N N A  🖤   [ 1930s Bob Goth • NetSec ]")
+    print("  \"Ck... n-ngapain liat-liat?\"\n")
+
 
 if __name__ == "__main__":
-    print(SIENNA_ASCII_ART)
+    print_sienna_banner()
     print("🖤 ============================================================== 🖤")
     print("   [Sienna is active. Otak: qwen2.5:3b (Manusiawi & Peka)]")
     print("   - Ketik '/status' untuk melihat kondisi perasaan Sienna.")
