@@ -400,8 +400,9 @@ def ambil_selfie(kegiatan: str = "") -> str:
     details_str = ", ".join(details)
     seed = random.randint(1, 99999999)
 
-    prompt = f"raw realistic photo, authentic front camera phone selfie, 21yo pale goth girl, sleek black 1930s short bob haircut, dark eyeliner, black choker necklace, {details_str}, natural grain, authentic selfie angle"
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?seed={seed}&width=512&height=512&nologo=true"
+    prompt = f"raw realistic photo, authentic front camera phone selfie, 21yo pale goth girl, sleek black 1930s short bob haircut, dark eyeliner, black choker necklace, {details_str}, natural grain, authentic selfie angle, photorealistic, 8k uhd, soft lighting, high quality"
+    encoded_prompt = requests.utils.quote(prompt)
+    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?seed={seed}&width=768&height=768&model=flux-realism&nologo=true"
 
     for attempt in range(2):
         try:
