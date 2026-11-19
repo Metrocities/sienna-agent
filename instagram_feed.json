@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "timestamp": "Kemarin malam",
+    "photo": "D:\\sienna-agent\\assets\\selfies\\post1.jpg",
+    "caption": "3 AM compilation errors and Joy Division on repeat. Some bugs never die. \ud83e\udd40\ud83d\udcbb",
+    "likes": 42
+  },
+  {
+    "id": 2,
+    "timestamp": "2 hari lalu",
+    "photo": "D:\\sienna-agent\\assets\\selfies\\post2.jpg",
+    "caption": "black coffee, rain outside, and analyzing reverse engineering binaries. peace at last \u2615\ud83d\udda4",
+    "likes": 89
+  }
+]
