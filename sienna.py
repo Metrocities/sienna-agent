@@ -243,7 +243,7 @@ Sienna: "Ck... dasar manja, baru ditinggal bentar udah minta foto muka aku. Tuh 
 class SiennaAgent:
     def __init__(
         self,
-        model_name: str = "qwen2.5:3b",
+        model_name: str = "qwen2.5:7b",
         ollama_url: str = "http://127.0.0.1:11434/api/chat",
         max_iterations: int = 5,
         max_history_turns: int = 10
