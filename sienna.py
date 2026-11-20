@@ -349,7 +349,7 @@ class SiennaAgent:
         return "Ugh... kepalaku pusing kebanyakan mikir. Kamu tanyanya satu-satu dulu dong..."
 
 
-sienna = SiennaAgent(model_name="qwen2.5:3b")
+sienna = SiennaAgent(model_name="qwen2.5:7b")
 instagram = InstagramEngine()
 
 LAST_SELFIE_TIME = 0
@@ -620,7 +620,7 @@ def print_sienna_banner():
 if __name__ == "__main__":
     print_sienna_banner()
     print("🖤 ============================================================== 🖤")
-    print("   [Sienna is active. Otak: qwen2.5:3b (Manusiawi & Peka)]")
+    print("   [Sienna is active. Otak: qwen2.5:7b (Manusiawi & Peka)]")
     print("   - Ketik '/status' untuk melihat kondisi perasaan Sienna.")
     print("   - Ketik '/instagram' untuk melihat profil & feed Instagram Sienna.")
     print("   - Ketik '/pap' untuk meminta foto selfie Sienna langsung.")
