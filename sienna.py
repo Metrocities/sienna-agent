@@ -763,79 +763,56 @@ def handle_easter_eggs(raw_input: str) -> bool:
     if clean == "chittychittybangbang":
         terminal_theme.apply_gta3()
         play_gta3_audio()
-        panel_msg = (
-            "[bold #ffd700]🚗💨 CHEAT ACTIVATED: FLYING CARS // GTA III INTRO LOADED 📻[/bold #ffd700]\n\n"
-            "[white]Selamat datang di Liberty City, 2001. Mobil-mobil mulai melayang di udara...\n"
-            "Audio intro Grand Theft Auto III sedang diputar di radionya.\n"
-            "Warna tema terminal dialihkan ke [bold #ff9900]GTA III Gold & Liberty Blue[/bold #ff9900].[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            f"{terminal_theme.prompt_sienna} > [bold #ffd700]Selamat datang di Liberty City, 2001.[/bold #ffd700] "
+            "[white]Mobil-mobil mulai melayang di udara... Musik intro tema sedang diputar di radionya 🚗💨📻[/white]\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #ff9900]◈ GRAND THEFT AUTO III ◈[/bold #ff9900]", border_style="#ff9900", box=box.DOUBLE))
-        console.print()
         return True
 
     # 2. itslit: Travis Scott Ad-lib
     if clean in ["itslit", "it'slit", "lit"]:
-        panel_msg = (
-            "[bold #ff3300]🔥 LA FLAME! 🔥[/bold #ff3300]\n\n"
-            "[white]Straight up! Rodeo mode engaged. Cactus Jack sent you? 🌵⚡\n"
-            "Bass boosted, 808s booming in the NetSec lab.[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            "[bold #00f0ff]SIENNA[/bold #00f0ff] > [bold #ff3300]LA FLAME![/bold #ff3300] "
+            "[white]Straight up! Rodeo mode engaged. Cactus Jack sent you? 🌵⚡[/white]\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #ff3300]TRAVIS SCOTT AD-LIB[/bold #ff3300]", border_style="#ff3300", box=box.ROUNDED))
-        console.print()
         return True
 
-    # 3. starburster: Fontaines D.C. - Romance Color Palette
+    # 3. starburster: Fontaines D.C. - Romance
     if clean == "starburster":
         terminal_theme.apply_romance()
-        console.print("\n[bold #ff2d75]system activated[/bold #ff2d75]\n")
+        console.print("\n[dim]system activated[/dim]\n")
         console.print(
-            f"{terminal_theme.prompt_sienna} > [bold #a6ff00]\"I wanna make a lot of money, be another man...\"[/bold #a6ff00] 🥀💔\n\n"
-            "[white]Palet tema terminal disinkronkan ke album [bold #ff2d75]Romance[/bold #ff2d75] (Fontaines D.C.):[/white]\n"
-            "• [bold #ff2d75]Bubblegum Neon Pink[/bold #ff2d75] (#ff2d75)\n"
-            "• [bold #a6ff00]Acid Lime Green[/bold #a6ff00] (#a6ff00)\n"
-            "• [bold #38b6ff]Sky Blue Cyan[/bold #38b6ff] (#38b6ff)\n"
+            f"{terminal_theme.prompt_sienna} > [bold #a6ff00]\"I wanna make a lot of money, be another man...\"[/bold #a6ff00] 🥀💔\n"
         )
         return True
 
-    # 4. shesojulia: Charli XCX - brat Slime Green Palette
+    # 4. shesojulia: Charli XCX - brat
     if clean in ["shesojulia", "she'sojulia", "brat", "charli"]:
         terminal_theme.apply_brat()
-        panel_msg = (
-            "[bold #8ace00]💚 BUMPIN' THAT // BRAT ERA CHARLI XCX 💚[/bold #8ace00]\n\n"
-            "[bold white]\"When you're in the mirror, looking at your screen... You're so Julia.\"[/bold white]\n\n"
-            "[white]Slime green aesthetic diaktifkan di seluruh konsol terminal.\n"
-            "365 party girl, club classics and high-speed telemetry only.[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            f"{terminal_theme.prompt_sienna} > [bold #8ace00]\"When you're in the mirror, looking at your screen... You're so Julia.\"[/bold #8ace00] 💚\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #8ace00]◈ CHARLI XCX • BRAT ◈[/bold #8ace00]", border_style="#8ace00", box=box.HEAVY))
-        console.print()
         return True
 
     # 5. indomie: Jingle 90an
     if clean == "indomie":
-        panel_msg = (
-            "[bold #ffcc00]🍜 SELERAKU! 🍜[/bold #ffcc00]\n\n"
-            "[white]\"Dari Sabang sampai Merauke... dari Timor sampai ke Rote...\"\n"
-            "Indomie... Seleraku! Jingle legendaris era 90an berkumandang di lab.\n"
-            "Aroma mie goreng plus telur setengah matang jam 2 pagi emang bahan bakar terbaik hacker 😋[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            "[bold #00f0ff]SIENNA[/bold #00f0ff] > [bold #ffcc00]SELERAKU![/bold #ffcc00] "
+            "[white]\"Dari Sabang sampai Merauke... Indomie, Seleraku!\" 🍜😋[/white]\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #ffcc00]INDOMIE SELERAKU (90s NOSTALGIA)[/bold #ffcc00]", border_style="#ffcc00", box=box.ROUNDED))
-        console.print()
         return True
 
     # 6. sampoerna: Iklan A Mild 90an
     if clean in ["sampoerna", "amild", "bukanbasabasi"]:
-        panel_msg = (
-            "[bold #ff0000]🚬 BUKAN BASA BASI!! 🚬[/bold #ff0000]\n\n"
-            "[white]Tanya kenapa? Karena di dunia biner dan reverse engineering,\n"
-            "kita butuh eksekusi nyata, bukan sekadar basa-basi 👊⚡ (A Mild 90s spirit).[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            "[bold #00f0ff]SIENNA[/bold #00f0ff] > [bold #ff0000]BUKAN BASA BASI!![/bold #ff0000] "
+            "[white]Tanya kenapa? Karena di dunia biner, kita butuh eksekusi nyata 👊⚡[/white]\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #ff0000]SAMPOERNA A MILD (90s ICONIC)[/bold #ff0000]", border_style="#ff0000", box=box.ROUNDED))
-        console.print()
         return True
 
     # 7. julietearjerky: Eraserheads Julie Tearjerky Auto-play
@@ -845,14 +822,11 @@ def handle_easter_eggs(raw_input: str) -> bool:
             webbrowser.open(url)
         except Exception:
             pass
-        panel_msg = (
-            "[bold #00f0ff]🎵 NOW PLAYING: Eraserheads - Julie Tearjerky 🎵[/bold #00f0ff]\n\n"
-            f"[white]Browser diluncurkan ke: [cyan]{url}[/cyan]\n"
-            "Salah satu anthem alt-rock 90an terkeren dari Eraserheads sedang diputar untuk menemani sesi hacking kita 🎧🖤[/white]"
+        console.print("\n[dim]system activated[/dim]\n")
+        console.print(
+            "[bold #00f0ff]SIENNA[/bold #00f0ff] > [bold #00f0ff]Now playing: Eraserheads - Julie Tearjerky.[/bold #00f0ff] "
+            f"[white]Browser diluncurkan untuk memutar lagunya ([cyan]{url}[/cyan]) 🎧🖤[/white]\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #00f0ff]ERASERHEADS • JULIE TEARJERKY[/bold #00f0ff]", border_style="#00f0ff", box=box.ROUNDED))
-        console.print()
         return True
 
     return False
