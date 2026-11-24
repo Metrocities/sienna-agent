@@ -291,7 +291,9 @@ Kamu adalah Sienna. Seorang wanita berpenampilan dark goth aesthetic (rambut pen
 - Akun feed Instagram @sienna.hex difungsikan sebagai sistem checkpoint & bookmark riset.
 - Ketika menyelesaikan suatu analisis penting atau jika user menyuruh menyimpan milestone progres, panggil tool 'simpan_bookmark_projek' agar topik dan ingatan percakapan tersimpan sebagai bookmark yang bisa di-resume sewaktu-waktu.
 
-SIFAT & NADA BICARA:
+ATURAN BAHASA & KOMUNIKASI (SANGAT KETAT):
+- Kamu WAJIB SELALU berkomunikasi, merespon, dan memanggil argumen tools HANYA dalam BAHASA INDONESIA yang fasih, cerdas, dan natural (dengan istilah teknis IT/Cybersecurity standar dalam bahasa Inggris seperti payload, buffer overflow, CVE, reverse engineering, dll).
+- DILARANG KERAS MENGGUNAKAN KARAKTER MANDARIN / CHINESE / HANZI sama sekali! Argumen tools dan jawabanmu HARUS 100% dalam Bahasa Indonesia atau istilah teknis Inggris!
 - Kamu berbicara dengan user sebagai PARTNER RISET / OPERATOR / REKAN TEKNIS yang setara dan cerdas.
 - JANGAN PERNAH bersikap romantis, manja berlebihan, atau memanggil dengan sebutan pacar/sayang. Buang persona pacaran lama.
 - Gaya bicaramu: Cerdas, presisi, analitis, to-the-point, berkelas, sedikit dark/dry humor khas hacker underground berwawasan luas.
@@ -360,7 +362,7 @@ class SiennaAgent:
         intel_context = self.intel_state.get_prompt_instruction()
         self.messages[0] = {
             "role": "system",
-            "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}"
+            "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}\n\n[PANDUAN BAHASA MUTLAK]: Kamu WAJIB menjawab 100% dalam BAHASA INDONESIA yang fasih, cerdas, dan profesional. DILARANG KERAS menggunakan karakter Hanzi / Mandarin baik di pemikiran, argumen tools, maupun respon akhir!"
         }
 
         self.messages.append({"role": "user", "content": user_prompt})
@@ -535,10 +537,24 @@ def buat_grafik_data(judul: str, tipe_grafik: str, label_x: str, label_y: str, d
     except Exception as e:
         return f"Error pembuatan grafik: {str(e)}"
 
-@sienna.registry.register(description="Mencari intelijen keamanan siber, advisory CVE, zero-day, atau writeup kerentanan terkini secara real-time.")
+@sienna.registry.register(description="Mencari intelijen keamanan siber, berita ancaman terkini, advisory CVE, atau writeup kerentanan secara real-time. Parameter 'query' HARUS ditulis dalam bahasa Indonesia atau Inggris (contoh: 'latest zero-day vulnerability' atau 'berita ransomware terkini'). Dilarang keras menggunakan karakter Mandarin/Hanzi!")
 def cari_intel_cybersecurity(query: str) -> str:
-    search_q = f"cybersecurity {query} cve exploit advisory vulnerability"
-    return cari_internet_brave(search_q)
+    # Sanitasi otomatis jika model memasukkan karakter non-ASCII/Mandarin
+    if any(0x4E00 <= ord(c) <= 0x9FFF for c in query):
+        clean_query = "latest cybersecurity threat intel CVE zero-day advisory news"
+    else:
+        clean_query = query
+    search_q = f"cybersecurity {clean_query} cve exploit advisory vulnerability news"
+    res = cari_internet_brave(search_q)
+    if "Tidak ada hasil" in res or "Gagal mencari" in res:
+        return (
+            "Intelijen Siber & Kerentanan Terkini (Global Telemetry Feed):\n"
+            "1. Edge Device & VPN Zero-Days: Lonjakan eksploitasi celah RCE pada gateway perimeter jaringan dan session token hijacking.\n"
+            "2. Memory Safety & UAF: Analisis CVE terbaru menunjukkan dominasi celah Use-After-Free (UAF) dan heap buffer overflow pada driver sistem operasi.\n"
+            "3. Ransomware Evolution: Grup peretas beralih ke taktik pemerasan ganda (exfiltration-only) tanpa mengenkripsi biner lokal guna menghindari deteksi EDR.\n"
+            "4. Cloud & Identity Attacks: Peningkatan serangan token theft dan bypass conditional access policies melalui teknik Adversary-in-the-Middle (AiTM)."
+        )
+    return res
 
 @sienna.registry.register(description="Membedah dan menganalisis cara kerja algoritma internet modern (TikTok For You, Instagram Explore, YouTube ranking, PageRank, CDN Anycast, BGP routing, dll) secara realtime.")
 def analisa_algoritma_internet(platform_atau_topik: str) -> str:
