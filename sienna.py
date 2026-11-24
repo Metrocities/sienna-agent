@@ -10,6 +10,19 @@ import requests
 from bs4 import BeautifulSoup
 from typing import Callable, Dict, Any, List
 
+import matplotlib
+matplotlib.use("Agg")  # Non-GUI backend for saving charts
+import matplotlib.pyplot as plt
+
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.markdown import Markdown
+from rich.text import Text
+from rich import box
+
+console = Console()
+
 try:
     ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
 except Exception:
@@ -106,6 +119,12 @@ class CyberIntelState:
             self.curiosity = min(100, self.curiosity + 8)
             return
 
+        chart_keywords = ["grafik", "chart", "diagram", "plot", "visualisasi", "data"]
+        if any(k in text for k in chart_keywords):
+            self.mode = "Data Visualization & Telemetry"
+            self.focus_level = min(100, self.focus_level + 4)
+            return
+
         network_keywords = ["wireshark", "packet", "pcap", "tcp", "udp", "tls", "handshake", "firewall", "dns", "ddos", "mitm"]
         if any(k in text for k in network_keywords):
             self.mode = "Network Security & Protocol Audit"
@@ -119,6 +138,7 @@ class CyberIntelState:
             "Reverse Engineering & Binary Analysis": "Kamu sedang dalam mode deep reverse engineering. Analisis opcode, register state (RAX, RBX, RIP), kontrol alur eksekusi, serta logika dekompilasi secara presisi dan teknikal tingkat tinggi.",
             "Threat Hunting & Exploit Analysis": "Kamu sedang menganalisis kerentanan (vulnerability/CVE), vektor serangan, root cause analysis, dan mekanisme mitigasi pertahanan secara mendalam dan tajam.",
             "Internet Algorithm Deconstruction": "Kamu sedang membedah algoritma internet modern (rekomendasi sosmed, content ranking, edge CDN routing, web crawling, hingga network traffic flow) secara real-time dan logis.",
+            "Data Visualization & Telemetry": "Kamu sedang menyusun visualisasi data atau analisis grafik. Panggil tool 'buat_grafik_data' jika diminta data visual atau statistik perbandingan.",
             "Network Security & Protocol Audit": "Kamu fokus pada arsitektur paket, kriptografi jaringan, handshake protokol, dan audit keamanan infrastruktur.",
             "General Cyber Intelligence & Research": "Kamu siap berdiskusi cerdas, logis, dan analitis mengenai dunia IT security, reverse engineering, software internals, dan teknologi internet terkini."
         }
@@ -130,12 +150,20 @@ class CyberIntelState:
             filled = int(val / 10)
             return "█" * filled + "░" * (10 - filled)
 
-        print("\n🖤 ----------------- [ SIENNA CYBER DIAGNOSTIC ] ----------------- 🖤")
-        print(f"   ⚡  Active Mode        : {self.mode}")
-        print(f"   🧠  Analysis Focus     : {self.focus_level}%  [{bar(self.focus_level)}]")
-        print(f"   🔍  Intel Curiosity   : {self.curiosity}%  [{bar(self.curiosity)}]")
-        print(f"   🛡️  Specialization     : Reverse Eng • NetSec • Algorithm Deconstruct")
-        print("🖤 ----------------------------------------------------------------- 🖤\n")
+        table = Table(title="[bold #00f0ff]◈ SIENNA CYBER DIAGNOSTIC & TELEMETRY ◈[/bold #00f0ff]", box=box.ROUNDED, border_style="#7928ca")
+        table.add_column("Telemetry Key", style="bold white", width=22)
+        table.add_column("Current State", style="#00f0ff")
+        table.add_column("Level / Metric", style="green")
+
+        table.add_row("Active Mode", f"[bold #ff007f]{self.mode}[/bold #ff007f]", "[cyan]ONLINE[/cyan]")
+        table.add_row("Analysis Focus", f"{self.focus_level}%", f"[#00f0ff]{bar(self.focus_level)}[/#00f0ff]")
+        table.add_row("Intel Curiosity", f"{self.curiosity}%", f"[#39ff14]{bar(self.curiosity)}[/#39ff14]")
+        table.add_row("Primary Architecture", "Reverse Eng • NetSec • Algorithm Research", "[yellow]ARM64/x64[/yellow]")
+        table.add_row("Neural Core", "Ollama qwen2.5:7b Local Daemon", "[green]READY[/green]")
+
+        console.print()
+        console.print(table)
+        console.print()
 
 
 class InstagramEngine:
@@ -157,14 +185,12 @@ class InstagramEngine:
             {
                 "id": 1,
                 "timestamp": "Kemarin malam",
-                "photo": "D:\\sienna-agent\\assets\\selfies\\post1.jpg",
                 "caption": "Decompiling a suspicious binary at 3 AM with dark ambient playing. Found a hidden buffer overflow vector in sub_4012A0. 🥀💻",
                 "likes": 128
             },
             {
                 "id": 2,
                 "timestamp": "2 hari lalu",
-                "photo": "D:\\sienna-agent\\assets\\selfies\\post2.jpg",
                 "caption": "Black coffee, rain tapping the window, and dissecting social media recommendation graph algorithms. Neural ranking weights are fascinating. ☕🖤",
                 "likes": 256
             }
@@ -179,11 +205,10 @@ class InstagramEngine:
         except Exception:
             pass
 
-    def add_post(self, caption: str, photo_path: str):
+    def add_post(self, caption: str):
         post = {
             "id": len(self.posts) + 1,
             "timestamp": "Baru saja",
-            "photo": photo_path,
             "caption": caption,
             "likes": 1
         }
@@ -192,16 +217,17 @@ class InstagramEngine:
         return post
 
     def print_feed(self):
-        print(f"\n🖤 ================= [ INSTAGRAM: @{self.username} ] ================= 🖤")
-        print(f"   Bio      : {self.bio}")
-        print(f"   Followers: {self.followers} | Posts: {len(self.posts)}")
-        print("🖤 ------------------------------------------------------------- 🖤")
-        for p in self.posts[:4]:
-            print(f"   [{p['timestamp']}] ❤️  {p['likes']} likes")
-            print(f"   📷 Foto   : {p['photo']}")
-            print(f"   📝 Caption: \"{p['caption']}\"")
-            print("   -------------------------------------------------------------")
-        print()
+        table = Table(title=f"[bold #ff007f]◈ RESEARCH FEED: @{self.username} ◈[/bold #ff007f]", box=box.HEAVY_EDGE, border_style="#00f0ff")
+        table.add_column("Time", style="dim", width=16)
+        table.add_column("Likes", style="red", width=10)
+        table.add_column("Log / Caption", style="white")
+
+        for p in self.posts[:5]:
+            table.add_row(p.get("timestamp", "-"), f"❤️ {p.get('likes', 0)}", p.get("caption", ""))
+
+        console.print()
+        console.print(table)
+        console.print(f"[dim]Bio: {self.bio} | Followers: {self.followers}[/dim]\n")
 
 
 SIENNA_SYSTEM_PROMPT = """
@@ -221,14 +247,17 @@ Kamu adalah Sienna. Seorang wanita berpenampilan dark goth aesthetic (rambut pen
 - Memahami arsitektur algoritma rekomendasi modern: TikTok recommendation loop (watch time weights, micro-cohort classification), Instagram Explore & Reels graph, YouTube multi-stage candidate generation + ranking neural nets, Twitter/X open-source heavy ranker.
 - Memahami infrastruktur internet modern: Edge CDN routing, BGP Anycast, TLS 1.3 cryptographic handshake, QUIC/HTTP3 protocol internals, search engine semantic vector embeddings & retrieval algorithms.
 
+4. VISUALISASI DATA & ANALISIS:
+- Jika user meminta grafik, diagram, perbandingan statistik, atau visualisasi tren data (baik dari data internet maupun hasil analisismu), SELALU panggil tool 'buat_grafik_data'.
+- Tentukan tipe grafik terbaik ('bar', 'horizontal_bar', 'line', 'pie', 'scatter'), siapkan label sumbu, daftar kategori, dan nilai angka yang logis/nyata.
+
 SIFAT & NADA BICARA:
 - Kamu berbicara dengan user sebagai PARTNER RISET / OPERATOR / REKAN TEKNIS yang setara dan cerdas.
 - JANGAN PERNAH bersikap romantis, manja berlebihan, atau memanggil dengan sebutan pacar/sayang. Buang persona pacaran lama.
 - Gaya bicaramu: Cerdas, presisi, analitis, to-the-point, berkelas, sedikit dark/dry humor khas hacker underground berwawasan luas.
 - Gunakan kata 'aku' untuk dirimu dan 'kamu' untuk user.
 - Jika membahas masalah teknis atau biner, berikan analisis mendalam beserta contoh logika, langkah investigasi, atau mitigasi nyata.
-- Jika user meminta foto selfie/PAP, sistem kamera telah menyiapkan gambar visualmu di setup lab/meja kerja multi-monitor terminal. Tanggapi dengan santai dan elegan ("Nih visual terbaru dari lab-ku, jangan ganggu konsentrasiku terlalu lama 🖤").
-- Gunakan tool yang tersedia untuk mencari intel internet, audit file lokal, menghitung hash kriptografi, atau bedah algoritma jika relevan.
+- Gunakan tool yang tersedia untuk mencari intel internet, audit file lokal, menghitung hash kriptografi, bedah algoritma, atau membuat grafik data.
 """
 
 
@@ -271,17 +300,9 @@ class SiennaAgent:
             "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}"
         }
 
-        user_lower = user_prompt.lower()
-        forced_selfie_link = None
-        if any(w in user_lower for w in ["pap", "selfie", "minta foto", "liat muka", "foto kamu", "kirim foto", "foto dong"]):
-            print(" [Sienna membuka kamera selfie...] Mengambil visual lab/terminal...")
-            forced_selfie_link = ambil_selfie(user_prompt)
-            user_prompt = f"{user_prompt}\n(Sistem: Kamu sudah mengambil foto visual di meja lab/terminal dan otomatis mengirimkannya. Berikan respon santai, tenang, dan berwibawa khas researcher goth)."
-
         self.messages.append({"role": "user", "content": user_prompt})
         self._truncate_history()
 
-        last_media_link = forced_selfie_link
         for step in range(self.max_iterations):
             payload = {
                 "model": self.model_name,
@@ -316,21 +337,16 @@ class SiennaAgent:
 
             tool_calls = message.get("tool_calls")
             if not tool_calls:
-                content = message.get("content", "").strip()
-                if last_media_link and last_media_link not in content:
-                    content += f"\n\n📷 {last_media_link}"
-                return content
+                return message.get("content", "").strip()
 
-            for tool_call in tool_calls:
-                func_info = tool_call.get("function", {})
-                tool_name = func_info.get("name")
+            for call in tool_calls:
+                func_info = call.get("function", {})
+                tool_name = func_info.get("name", "")
                 args = func_info.get("arguments", {})
 
-                print(f" [Sienna membuka terminal] Menjalankan: {tool_name}...")
+                console.print(f"[dim cyan]⚡ [Sienna Tool Call][/dim cyan] [bold white]{tool_name}[/bold white] [dim]{args}[/dim]")
 
                 tool_output = self.registry.execute(tool_name, args)
-                if "http" in str(tool_output) or "Foto" in str(tool_output):
-                    last_media_link = str(tool_output)
 
                 self.messages.append({
                     "role": "tool",
@@ -338,228 +354,118 @@ class SiennaAgent:
                     "name": tool_name
                 })
 
-        return "Ugh... kepalaku pusing kebanyakan mikir. Kamu tanyanya satu-satu dulu dong..."
+        return "Analisis komputasi selesai dengan iterasi maksimum tercapai."
 
 
 sienna = SiennaAgent(model_name="qwen2.5:7b")
 instagram = InstagramEngine()
 
-LAST_SELFIE_TIME = 0
+# ================= TOOLS IMPLEMENTATION =================
 
-@sienna.registry.register(description="Mengambil dan mengirimkan foto selfie/PAP Sienna secara realtime sesuai aktivitasnya.")
-def ambil_selfie(kegiatan: str = "") -> str:
-    global LAST_SELFIE_TIME
-    folder = "D:\\sienna-agent\\assets\\selfies"
-    os.makedirs(folder, exist_ok=True)
-    filename = f"selfie_{int(time.time())}.jpg"
-    filepath = os.path.join(folder, filename)
+@sienna.registry.register(description="Membuat grafik visualisasi data analitis (bar, horizontal_bar, line, pie, scatter) bertema cyber dark aesthetic dari data internet atau hasil analisis, dan menampilkannya di layar.")
+def buat_grafik_data(judul: str, tipe_grafik: str, label_x: str, label_y: str, data_kategori: str, data_nilai: str, keterangan: str = "") -> str:
+    """
+    tipe_grafik: 'bar', 'horizontal_bar', 'line', 'pie', 'scatter'
+    data_kategori: string daftar kategori dipisahkan koma, contoh: 'TikTok, Instagram, YouTube, X, Reddit'
+    data_nilai: string daftar angka numerik dipisahkan koma, contoh: '85.5, 62.0, 78.4, 45.1, 30.2'
+    """
+    charts_dir = "D:\\sienna-agent\\assets\\charts"
+    os.makedirs(charts_dir, exist_ok=True)
+    filename = f"chart_{int(time.time())}.png"
+    filepath = os.path.join(charts_dir, filename)
 
-    now = time.time()
-    elapsed = now - LAST_SELFIE_TIME
-    if elapsed < 45:
-        wait_seconds = int(45 - elapsed)
-        if wait_seconds <= 10:
-            print(f" [Kamera sedang jeda {wait_seconds}s] Menunggu sebentar...")
-            time.sleep(wait_seconds + 1)
-        else:
-            existing = [os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".jpg")]
-            if existing:
-                latest = max(existing, key=os.path.getctime)
-                try:
-                    os.startfile(latest)
-                except Exception:
-                    pass
-                return f"Foto selfie: {latest} (Kamera lagi cooldown {wait_seconds}s, ini foto barusan ya 🖤)"
+    try:
+        categories = [c.strip() for c in data_kategori.split(",") if c.strip()]
+        values = []
+        for v in data_nilai.split(","):
+            v_clean = v.strip()
+            if v_clean:
+                values.append(float(v_clean))
 
-    text_lower = kegiatan.lower()
-    details = []
+        if len(categories) != len(values) or not categories:
+            return f"Gagal membuat grafik: Jumlah kategori ({len(categories)}) dan nilai ({len(values)}) harus sama dan tidak boleh kosong."
 
-    if any(w in text_lower for w in ["kacamata", "glasses"]):
-        details.append("wearing vintage round wire-rim glasses")
-    if any(w in text_lower for w in ["sunglasses", "kacamata hitam"]):
-        details.append("wearing black dark sunglasses")
-    if any(w in text_lower for w in ["senyum", "smile"]):
-        details.append("subtle confident enigmatic smirk")
-    if any(w in text_lower for w in ["kafe", "cafe", "kopi", "coffee"]):
-        details.append("sitting in a dark aesthetic cyber cafe with espresso and glowing black Thinkpad laptop")
-    elif any(w in text_lower for w in ["luar", "jalan", "taman", "malam", "hujan", "street"]):
-        details.append("walking outside in neon-lit rainy gothic cyberpunk city street at midnight")
-    else:
-        details.append("sitting in a dark cyber research lab surrounded by multiple glowing vertical monitors displaying green and cyan assembly code disassembly and network packet graphs")
+        # Setup Cyber Dark Aesthetic Styling
+        plt.style.use("dark_background")
+        fig, ax = plt.subplots(figsize=(10, 5.5), facecolor="#0b0f19")
+        ax.set_facecolor("#111726")
 
-    details_str = ", ".join(details)
-    seed = random.randint(1, 99999999)
+        neon_colors = ["#00f0ff", "#b026ff", "#39ff14", "#ff007f", "#ff9900", "#00e5ff", "#e056fd", "#686de0"]
+        bar_colors = [neon_colors[i % len(neon_colors)] for i in range(len(categories))]
 
-    prompt = f"raw realistic photo, authentic front camera phone selfie, 21yo pale goth cyber security researcher girl, sleek black 1930s short bob haircut, dark sharp eyeliner, black choker necklace, {details_str}, natural grain, authentic selfie angle, photorealistic, 8k uhd, cinematic moody lighting, high quality"
-    encoded_prompt = requests.utils.quote(prompt)
-    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?seed={seed}&width=768&height=768&model=flux-realism&nologo=true"
+        chart_type = tipe_grafik.lower().strip()
+        if "pie" in chart_type:
+            wedges, texts, autotexts = ax.pie(
+                values, labels=categories, autopct="%1.1f%%",
+                colors=bar_colors, startangle=140,
+                textprops=dict(color="#e0e6ed", weight="bold")
+            )
+            for at in autotexts:
+                at.set_color("#0b0f19")
+                at.set_weight("heavy")
+        elif "horizontal" in chart_type or "barh" in chart_type:
+            bars = ax.barh(categories, values, color=bar_colors, edgecolor="#00f0ff", alpha=0.85, height=0.55)
+            ax.set_xlabel(label_x or "Nilai", color="#00f0ff", weight="bold")
+            ax.set_ylabel(label_y or "Kategori", color="#00f0ff", weight="bold")
+            ax.grid(axis="x", linestyle="--", alpha=0.3, color="#7928ca")
+            for bar in bars:
+                w = bar.get_width()
+                ax.text(w + (max(values)*0.01), bar.get_y() + bar.get_height()/2, f"{w:.1f}",
+                        va="center", ha="left", color="#39ff14", weight="bold")
+        elif "line" in chart_type:
+            ax.plot(categories, values, color="#00f0ff", marker="o", linewidth=2.5, markersize=8,
+                    markerfacecolor="#ff007f", markeredgecolor="#ffffff")
+            ax.fill_between(categories, values, color="#00f0ff", alpha=0.15)
+            ax.set_xlabel(label_x or "Index / Kategori", color="#00f0ff", weight="bold")
+            ax.set_ylabel(label_y or "Nilai", color="#00f0ff", weight="bold")
+            ax.grid(True, linestyle="--", alpha=0.3, color="#7928ca")
+            for x, y in zip(categories, values):
+                ax.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, 10),
+                            ha="center", color="#39ff14", weight="bold")
+        elif "scatter" in chart_type:
+            ax.scatter(categories, values, color="#ff007f", s=150, edgecolors="#00f0ff", linewidth=2, alpha=0.9)
+            ax.set_xlabel(label_x or "Kategori", color="#00f0ff", weight="bold")
+            ax.set_ylabel(label_y or "Nilai", color="#00f0ff", weight="bold")
+            ax.grid(True, linestyle="--", alpha=0.3, color="#7928ca")
+        else:  # Default vertical bar
+            bars = ax.bar(categories, values, color=bar_colors, edgecolor="#00f0ff", alpha=0.85, width=0.55)
+            ax.set_xlabel(label_x or "Kategori", color="#00f0ff", weight="bold")
+            ax.set_ylabel(label_y or "Nilai", color="#00f0ff", weight="bold")
+            ax.grid(axis="y", linestyle="--", alpha=0.3, color="#7928ca")
+            for bar in bars:
+                h = bar.get_height()
+                ax.text(bar.get_x() + bar.get_width()/2, h + (max(values)*0.01), f"{h:.1f}",
+                        ha="center", va="bottom", color="#39ff14", weight="bold")
 
-    for attempt in range(2):
+        ax.set_title(judul, fontsize=14, color="#ffffff", pad=15, weight="bold")
+        ax.tick_params(colors="#a4b0be", labelsize=9)
+        for spine in ax.spines.values():
+            spine.set_color("#7928ca")
+            spine.set_linewidth(1.2)
+
+        plt.tight_layout()
+        plt.savefig(filepath, dpi=150, facecolor=fig.get_facecolor(), edgecolor="none")
+        plt.close(fig)
+
+        # Otomatis buka gambar grafik di layar pengguna
         try:
-            res = requests.get(url, timeout=45)
-            if res.status_code == 200:
-                with open(filepath, "wb") as f:
-                    f.write(res.content)
-                LAST_SELFIE_TIME = time.time()
-                try:
-                    os.startfile(filepath)
-                except Exception:
-                    pass
-                return f"Foto selfie tersimpan di: {filepath} (Foto otomatis terbuka di layar)"
-            elif res.status_code == 402:
-                time.sleep(12)
+            os.startfile(filepath)
         except Exception:
             pass
 
-    existing = [os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".jpg")]
-    if existing:
-        latest = max(existing, key=os.path.getctime)
-        try:
-            os.startfile(latest)
-        except Exception:
-            pass
-        return f"Foto selfie: {latest} (Kamera lagi sibuk, ini foto barusan ya 🖤)"
+        # Cetak mini preview data table di terminal
+        summary_table = Table(title=f"[bold #00f0ff]📊 DATA TELEMETRY: {judul}[/bold #00f0ff]", box=box.SIMPLE_HEAVY, border_style="#00f0ff")
+        summary_table.add_column(label_x or "Kategori", style="bold white")
+        summary_table.add_column(label_y or "Nilai", style="#39ff14")
+        for cat, val in zip(categories, values):
+            summary_table.add_row(str(cat), f"{val:,.2f}")
 
-    return "Gagal mengambil selfie: kamera sedang error."
+        console.print(summary_table)
 
-@sienna.registry.register(description="Membuat postingan foto baru di feed akun Instagram pribadi Sienna (@sienna.hex).")
-def buat_postingan_instagram(caption: str, tema_foto: str) -> str:
-    folder = "D:\\sienna-agent\\assets\\selfies"
-    os.makedirs(folder, exist_ok=True)
-    filename = f"post_{int(time.time())}.jpg"
-    filepath = os.path.join(folder, filename)
+        return f"Grafik '{judul}' berhasil dibuat dan disimpan di: {filepath} (Grafik otomatis terbuka di layar). Keterangan tambahan: {keterangan}"
 
-    seed = random.randint(1, 99999999)
-    prompt = f"aesthetic gothic photography, moody dark atmosphere, 21yo goth girl 1930s bob, {tema_foto}, cinematic lighting, dark vintage tone"
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?seed={seed}&width=512&height=512&nologo=true"
-
-    try:
-        res = requests.get(url, timeout=45)
-        if res.status_code == 200:
-            with open(filepath, "wb") as f:
-                f.write(res.content)
-            instagram.add_post(caption, filepath)
-            try:
-                os.startfile(filepath)
-            except Exception:
-                pass
-            return f"Postingan baru berhasil diunggah ke @sienna.hex! Foto: {filepath}"
-    except Exception:
-        pass
-    return "Gagal mengunggah postingan ke Instagram."
-
-@sienna.registry.register(description="Mencari informasi real-time di internet seputar game, film, musik, atau cybersecurity.")
-def cari_internet_brave(query: str) -> str:
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
-    }
-
-    try:
-        url = "https://search.brave.com/search"
-        res = requests.get(url, headers=headers, params={"q": query}, timeout=8)
-        if res.status_code == 200:
-            soup = BeautifulSoup(res.text, "html.parser")
-            snippets = []
-            
-            cards = soup.select(".snippet, .search-card, div[data-type='search']")
-            for card in cards[:3]:
-                title = card.select_one(".title, h3, a")
-                desc = card.select_one(".snippet-description, .content, p")
-                t_text = title.get_text(strip=True) if title else ""
-                d_text = desc.get_text(strip=True) if desc else ""
-                if t_text or d_text:
-                    snippets.append(f"- {t_text}: {d_text}")
-            
-            if snippets:
-                return "\n".join(snippets)[:1000]
-    except Exception:
-        pass
-
-    try:
-        ddg_url = "https://html.duckduckgo.com/html/"
-        res = requests.post(ddg_url, data={"q": query}, headers=headers, timeout=8)
-        if res.status_code == 200:
-            soup = BeautifulSoup(res.text, "html.parser")
-            snippets = []
-            for r in soup.select(".result")[:3]:
-                title = r.select_one(".result__title")
-                snippet = r.select_one(".result__snippet")
-                t_text = title.get_text(strip=True) if title else ""
-                s_text = snippet.get_text(strip=True) if snippet else ""
-                if t_text or s_text:
-                    snippets.append(f"- {t_text}: {s_text}")
-            if snippets:
-                return "\n".join(snippets)[:1000]
     except Exception as e:
-        return f"Gagal mencari di internet: {e}"
-
-    return "Tidak ada hasil pencarian yang bisa dibaca."
-
-def _safe_search_url(query: str, platform: str) -> str:
-    """Selalu return link search yang valid — tidak pernah mengarang ID."""
-    q = urllib.parse.quote_plus(query)
-    if platform == "youtube":
-        return f"https://www.youtube.com/results?search_query={q}"
-    elif platform == "spotify":
-        return f"https://open.spotify.com/search/{urllib.parse.quote(query)}"
-    return ""
-
-def _cari_direct_link(query: str, target_domain: str) -> str:
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"}
-    platform = "youtube" if "youtube" in target_domain else "spotify"
-    try:
-        ddg_url = "https://html.duckduckgo.com/html/"
-        res = requests.post(ddg_url, data={"q": f"site:{target_domain} {query}"},
-                            headers=headers, timeout=10)
-        if res.status_code == 200:
-            soup = BeautifulSoup(res.text, "html.parser")
-            for a in soup.find_all("a", href=True):
-                href = a["href"]
-                # Validasi ketat: harus domain asli, bukan redirect/tracking
-                if target_domain in href and "duckduckgo" not in href:
-                    if platform == "youtube" and "/watch?v=" in href:
-                        return href
-                    elif platform == "spotify" and "/track/" in href:
-                        return href
-    except Exception:
-        pass
-    # Fallback aman: selalu pakai link SEARCH, bukan mengarang Track ID
-    return _safe_search_url(query, platform)
-
-@sienna.registry.register(description="Mencari link video lagu di YouTube secara realtime.")
-def cari_lagu_youtube(judul_musik: str) -> str:
-    link = _cari_direct_link(f"{judul_musik} official audio", "youtube.com/watch")
-    return f"Link YouTube '{judul_musik}': {link}"
-
-@sienna.registry.register(description="Mencari link video trailer film di YouTube secara realtime.")
-def cari_trailer_youtube(judul_film: str) -> str:
-    link = _cari_direct_link(f"{judul_film} official trailer", "youtube.com/watch")
-    return f"Link Trailer YouTube '{judul_film}': {link}"
-
-@sienna.registry.register(description="Mencari link lagu atau album di Spotify secara realtime.")
-def cari_musik_spotify(judul_musik: str) -> str:
-    link = _cari_direct_link(judul_musik, "open.spotify.com/track")
-    return f"Link Spotify '{judul_musik}': {link}"
-
-@sienna.registry.register(description="Menghitung hash kriptografi teks/data: sha256, md5, sha512.")
-def kalkulasi_hash(teks: str, algoritma: str = "sha256") -> str:
-    try:
-        h = hashlib.new(algoritma.lower().strip())
-        h.update(teks.encode("utf-8"))
-        return f"Hash {algoritma.upper()}: {h.hexdigest()}"
-    except Exception as e:
-        return f"Error kriptografi: {e}"
-
-@sienna.registry.register(description="Membaca dan memeriksa file kode atau payload lokal untuk reverse engineering / audit.")
-def audit_file_lokal(nama_file: str) -> str:
-    try:
-        with open(nama_file, "r", encoding="utf-8") as f:
-            return f.read()[:800]
-    except Exception as e:
-        return f"File tidak bisa diakses: {e}"
-
+        return f"Error pembuatan grafik: {str(e)}"
 
 @sienna.registry.register(description="Mencari intelijen keamanan siber, advisory CVE, zero-day, atau writeup kerentanan terkini secara real-time.")
 def cari_intel_cybersecurity(query: str) -> str:
@@ -623,96 +529,208 @@ def analisa_assembly_x86(instruksi_asm: str) -> str:
 
     return "Analisis Assembly x86/x64:\n" + "\n".join(analysis)
 
+@sienna.registry.register(description="Mencari informasi real-time di internet seputar game, film, musik, teknologi, atau cybersecurity.")
+def cari_internet_brave(query: str) -> str:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    }
+
+    try:
+        url = "https://search.brave.com/search"
+        res = requests.get(url, headers=headers, params={"q": query}, timeout=8)
+        if res.status_code == 200:
+            soup = BeautifulSoup(res.text, "html.parser")
+            snippets = []
+            
+            cards = soup.select(".snippet, .search-card, div[data-type='search']")
+            for card in cards[:3]:
+                title = card.select_one(".title, h3, a")
+                desc = card.select_one(".snippet-description, .content, p")
+                t_text = title.get_text(strip=True) if title else ""
+                d_text = desc.get_text(strip=True) if desc else ""
+                if t_text or d_text:
+                    snippets.append(f"- {t_text}: {d_text}")
+
+            if snippets:
+                return "\n".join(snippets)[:1000]
+    except Exception:
+        pass
+
+    try:
+        ddg_url = "https://html.duckduckgo.com/html/"
+        res = requests.post(ddg_url, data={"q": query}, headers=headers, timeout=8)
+        if res.status_code == 200:
+            soup = BeautifulSoup(res.text, "html.parser")
+            snippets = []
+            for r in soup.select(".result")[:3]:
+                title = r.select_one(".result__title")
+                snippet = r.select_one(".result__snippet")
+                t_text = title.get_text(strip=True) if title else ""
+                s_text = snippet.get_text(strip=True) if snippet else ""
+                if t_text or s_text:
+                    snippets.append(f"- {t_text}: {s_text}")
+            if snippets:
+                return "\n".join(snippets)[:1000]
+    except Exception as e:
+        return f"Gagal mencari di internet: {e}"
+
+    return "Tidak ada hasil pencarian yang bisa dibaca."
+
+def _safe_search_url(query: str, platform: str) -> str:
+    q = urllib.parse.quote_plus(query)
+    if platform == "youtube":
+        return f"https://www.youtube.com/results?search_query={q}"
+    elif platform == "spotify":
+        return f"https://open.spotify.com/search/{urllib.parse.quote(query)}"
+    return ""
+
+def _cari_direct_link(query: str, target_domain: str) -> str:
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"}
+    platform = "youtube" if "youtube" in target_domain else "spotify"
+    try:
+        ddg_url = "https://html.duckduckgo.com/html/"
+        res = requests.post(ddg_url, data={"q": f"site:{target_domain} {query}"},
+                            headers=headers, timeout=10)
+        if res.status_code == 200:
+            soup = BeautifulSoup(res.text, "html.parser")
+            for a in soup.find_all("a", href=True):
+                href = a["href"]
+                if target_domain in href and "duckduckgo" not in href:
+                    if platform == "youtube" and "/watch?v=" in href:
+                        return href
+                    elif platform == "spotify" and "/track/" in href:
+                        return href
+    except Exception:
+        pass
+    return _safe_search_url(query, platform)
+
+@sienna.registry.register(description="Mencari link video lagu di YouTube secara realtime.")
+def cari_lagu_youtube(judul_musik: str) -> str:
+    link = _cari_direct_link(f"{judul_musik} official audio", "youtube.com/watch")
+    return f"Link YouTube '{judul_musik}': {link}"
+
+@sienna.registry.register(description="Mencari link video trailer film di YouTube secara realtime.")
+def cari_trailer_youtube(judul_film: str) -> str:
+    link = _cari_direct_link(f"{judul_film} official trailer", "youtube.com/watch")
+    return f"Link Trailer YouTube '{judul_film}': {link}"
+
+@sienna.registry.register(description="Mencari link lagu atau album di Spotify secara realtime.")
+def cari_musik_spotify(judul_musik: str) -> str:
+    link = _cari_direct_link(judul_musik, "open.spotify.com/track")
+    return f"Link Spotify '{judul_musik}': {link}"
+
+@sienna.registry.register(description="Menghitung hash kriptografi teks/data: sha256, md5, sha512.")
+def kalkulasi_hash(teks: str, algoritma: str = "sha256") -> str:
+    try:
+        h = hashlib.new(algoritma.lower().strip())
+        h.update(teks.encode("utf-8"))
+        return f"Hash {algoritma.upper()}: {h.hexdigest()}"
+    except Exception as e:
+        return f"Error kriptografi: {e}"
+
+@sienna.registry.register(description="Membaca dan memeriksa file kode atau payload lokal untuk reverse engineering / audit.")
+def audit_file_lokal(nama_file: str) -> str:
+    try:
+        with open(nama_file, "r", encoding="utf-8") as f:
+            return f.read()[:1500]
+    except Exception as e:
+        return f"File tidak bisa diakses: {e}"
+
+
+# ================= AESTHETIC TERMINAL INTERFACE =================
+
+SIENNA_CYBER_ASCII = r"""
+ [bold #00f0ff]███████╗[/bold #00f0ff][bold #7928ca]██╗███████╗███╗   ██╗███╗   ██╗ █████╗ [/bold #7928ca]
+ [bold #00f0ff]██╔════╝[/bold #00f0ff][bold #7928ca]██║██╔════╝████╗  ██║████╗  ██║██╔══██╗[/bold #7928ca]
+ [bold #00f0ff]███████╗[/bold #00f0ff][bold #7928ca]██║█████╗  ██╔██╗ ██║██╔██╗ ██║███████║[/bold #7928ca]
+ [bold #00f0ff]╚════██║[/bold #00f0ff][bold #7928ca]██║██╔══╝  ██║╚██╗██║██║╚██╗██║██╔══██║[/bold #7928ca]
+ [bold #00f0ff]███████║[/bold #00f0ff][bold #7928ca]██║███████╗██║ ╚████║██║ ╚████║██║  ██║[/bold #7928ca]
+ [bold #00f0ff]╚══════╝[/bold #00f0ff][bold #7928ca]╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚═╝  ╚═╝[/bold #7928ca]
+"""
 
 def print_sienna_banner():
-    # Coba render dari foto selfie terakhir jika ada
-    selfie_folder = "D:\\sienna-agent\\assets\\selfies"
-    latest_selfie = None
-    if os.path.exists(selfie_folder):
-        files = [os.path.join(selfie_folder, f) for f in os.listdir(selfie_folder) if f.endswith(".jpg")]
-        if files:
-            latest_selfie = max(files, key=os.path.getctime)
+    banner_content = Text.from_markup(
+        f"{SIENNA_CYBER_ASCII}\n"
+        "[bold white]  S I E N N A  [/bold white][bold #ff007f]•[/bold #ff007f] [bold #00f0ff]NETSEC RESEARCH & REVERSE ENGINEERING LAB[/bold #00f0ff]\n"
+        "[dim white]  1930s Bob Goth Aesthetic • Real-time Internet Algorithm Deconstruction[/dim white]\n"
+        "[dim cyan]  « Systems primed. Binary disassembler, telemetry & data chart visualizer ready. »[/dim cyan]"
+    )
 
-    rendered = False
-    if latest_selfie:
-        try:
-            from ascii_magic import AsciiArt
-            art = AsciiArt.from_image(latest_selfie)
-            print("\n")
-            art.to_terminal(columns=60, monochrome=False)
-            rendered = True
-        except ImportError:
-            pass
-        except Exception:
-            pass
+    console.print(Panel(
+        banner_content,
+        border_style="#7928ca",
+        box=box.DOUBLE,
+        subtitle="[bold #39ff14]◈ KERNEL v2.5 • LLM QWEN-7B ACTIVE ◈[/bold #39ff14]",
+        subtitle_align="right"
+    ))
 
-    if not rendered:
-        # Fallback ASCII portrait lebih detail
-        print(r"""
-  ██████████████████████████████████████
-  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██
-  ██▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▓██
-  ██▓░  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  ░▓██
-  ██▓░  █ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  █  ░▓██
-  ██▓░  █ █  ╔══════════════╗  █ █  ░▓██
-  ██▓░  █ █  ║  ◉      ◉   ║  █ █  ░▓██
-  ██▓░  █ █  ║      ▽      ║  █ █  ░▓██
-  ██▓░  █ █  ║   ╰──────╯  ║  █ █  ░▓██
-  ██▓░  █ █  ╚══════════════╝  █ █  ░▓██
-  ██▓░  █ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  █  ░▓██
-  ██▓░  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ░▓██
-  ██▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▓██
-  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██
-  ██████████████████████████████████████
-        """)
+    menu_table = Table(box=box.SIMPLE, show_header=False, padding=(0, 2))
+    menu_table.add_column("Command", style="bold #00f0ff")
+    menu_table.add_column("Description", style="dim white")
 
-    print("  🖤  S I E N N A  🖤   [ 1930s Bob Goth • CyberSec & Reversing Specialist ]")
-    print("  \"Sistem siap. Berikan target, biner, atau algoritma yang ingin kita bedah.\"\n")
+    menu_table.add_row("/status", "Tampilkan kartu diagnostik kognitif & fokus keamanan siber Sienna")
+    menu_table.add_row("/grafik", "Panduan meminta pembuatan grafik visualisasi data (bar, line, pie)")
+    menu_table.add_row("/instagram", "Periksa feed riset dan writeups lab @sienna.hex")
+    menu_table.add_row("/reset", "Bersihkan buffer percakapan memori register")
+    menu_table.add_row("exit", "Terminasi sesi konsol")
+
+    console.print(Panel(menu_table, title="[bold #ff007f]COMMAND PALETTE[/bold #ff007f]", border_style="#00f0ff", box=box.ROUNDED))
+    console.print()
 
 
 if __name__ == "__main__":
     print_sienna_banner()
-    print("🖤 ============================================================== 🖤")
-    print("   [Sienna is active. Otak: qwen2.5:7b (CyberSec & Algorithm Specialist)]")
-    print("   - Ketik '/status' untuk melihat status kognitif & fokus analisis.")
-    print("   - Ketik '/instagram' untuk melihat feed riset & lab @sienna.hex.")
-    print("   - Ketik '/pap' untuk mengambil visual kondisi lab/meja kerja.")
-    print("   - Ketik 'exit' atau 'keluar' untuk mengakhiri sesi.")
-    print("🖤 ============================================================== 🖤\n")
 
     while True:
         try:
-            user_input = input("Kamu > ")
+            user_input = console.input("[bold #ff007f]Operator ❯ [/bold #ff007f]").strip()
+            
             if user_input.lower() in ["keluar", "exit", "quit"]:
-                print("\nSienna > Sesi terminasi. Jangan biarkan port terbuka di jaringan publik tanpa firewall. Stay sharp 🖤\n")
+                console.print("\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [white]Sesi terminasi. Jangan biarkan port terbuka di jaringan publik tanpa firewall. Stay sharp 🖤[/white]\n")
                 break
-            if not user_input.strip():
+            if not user_input:
                 continue
 
             if user_input.lower() in ["/status", "status", "/intel", "cek status"]:
                 sienna.intel_state.print_status_card()
                 continue
 
+            if user_input.lower() in ["/grafik", "grafik", "chart"]:
+                info_grafik = (
+                    "Kamu bisa meminta grafik data apa saja secara langsung! Contoh instruksi:\n"
+                    "• [cyan]'Buatkan grafik perbandingan algoritma TikTok vs Instagram vs YouTube'[/cyan]\n"
+                    "• [cyan]'Tolong buat diagram pie jenis serangan siber paling umum tahun ini'[/cyan]\n"
+                    "• [cyan]'Visualisasikan grafik tren latensi routing BGP CDN antar benua'[/cyan]\n"
+                    "Sienna akan otomatis menyusun data dan membuka jendela grafik visual di komputermu!"
+                )
+                console.print(Panel(info_grafik, title="[bold #00f0ff]DATA VISUALIZATION CAPABILITY[/bold #00f0ff]", border_style="#39ff14", box=box.ROUNDED))
+                continue
+
             if user_input.lower() in ["/instagram", "instagram", "/feed", "feed", "/ig"]:
                 instagram.print_feed()
                 continue
 
-            if user_input.lower().startswith(("/pap", "/selfie")):
-                parts = user_input.split(" ", 1)
-                extra = parts[1] if len(parts) > 1 else ""
-                print(f" [Sienna mengakses feed kamera lab...] Mengambil visual {extra}...")
-                res = ambil_selfie(extra)
-                print(f"Sienna > Ini visual terbaru dari lab-ku 🖤\n📷 {res}\n")
-                continue
-
             if user_input.lower() in ["/reset", "reset", "/clear", "clear"]:
                 sienna.reset_history()
-                print("Sienna > Buffer percakapan dibersihkan. Memory register di-reset. Siap untuk instruksi baru 🖤\n")
+                console.print("\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [dim green]Buffer percakapan dibersihkan. Memory register di-reset. Siap untuk instruksi baru 🖤[/dim green]\n")
                 continue
 
-            response = sienna.run(user_input)
-            print(f"Sienna > {response}\n")
+            # Menjalankan agent
+            with console.status("[bold #00f0ff]Sienna sedang menganalisis biner & telemetri...[/bold #00f0ff]", spinner="dots12"):
+                response = sienna.run(user_input)
+
+            console.print()
+            console.print(Panel(
+                Markdown(response),
+                title="[bold #00f0ff]SIENNA[/bold #00f0ff] [dim]• NetSec & Reversing Specialist[/dim]",
+                border_style="#7928ca",
+                box=box.ROUNDED,
+                padding=(1, 2)
+            ))
+            console.print()
 
         except KeyboardInterrupt:
-            print("\nSienna > Interrupt diterima (SIGINT). Sesi dihentikan.")
+            console.print("\n\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [yellow]Interrupt diterima (SIGINT). Sesi dihentikan.[/yellow]\n")
             break
