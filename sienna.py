@@ -78,72 +78,64 @@ class ToolRegistry:
             return f"Error eksekusi {tool_name}: {str(e)}"
 
 
-class EmotionEngine:
+class CyberIntelState:
     def __init__(self):
-        self.affection = 80
-        self.worry = 25
-        self.mood = "Santai & Nyaman"
+        self.focus_level = 95
+        self.curiosity = 90
+        self.mode = "Threat Intel & NetSec"
 
     def update(self, user_text: str):
         text = user_text.lower()
 
-        kata_khawatir = ["capek", "lelah", "begadang", "pusing", "sakit", "belum makan", "belum tidur", "stres", "stress", "lemes", "ngantuk"]
-        if any(k in text for k in kata_khawatir):
-            self.worry = min(100, self.worry + 25)
-            self.affection = min(100, self.affection + 2)
-            self.mood = "Khawatir & Sangat Protektif"
+        reversing_keywords = ["reverse", "reversing", "disasm", "assembly", "biner", "binary", "ghidra", "ida", "x64dbg", "decompil", "opcode", "elf", "pe file", "hooking"]
+        if any(k in text for k in reversing_keywords):
+            self.mode = "Reverse Engineering & Binary Analysis"
+            self.focus_level = min(100, self.focus_level + 5)
+            self.curiosity = min(100, self.curiosity + 5)
             return
 
-        kata_manis = ["sayang", "kangen", "cantik", "makasih", "cinta", "lucu", "gemes", "suka", "manis", "love", "peluk", "cium"]
-        if any(k in text for k in kata_manis):
-            self.affection = min(100, self.affection + 4)
-            self.worry = max(10, self.worry - 10)
-            self.mood = "Tersipu Malu / Salting"
+        vuln_keywords = ["exploit", "cve", "zero-day", "payload", "bypass", "injection", "rce", "buffer overflow", "privilege escalation", "hack", "penetration", "pentest"]
+        if any(k in text for k in vuln_keywords):
+            self.mode = "Threat Hunting & Exploit Analysis"
+            self.focus_level = min(100, self.focus_level + 5)
             return
 
-        kata_bujuk = ["maaf", "jangan marah", "jangan ngambek", "janji", "baikan"]
-        if any(k in text for k in kata_bujuk):
-            self.affection = min(100, self.affection + 3)
-            self.worry = max(15, self.worry - 15)
-            self.mood = "Luluh & Lembut"
+        algo_keywords = ["algoritma", "algorithm", "tiktok", "instagram", "youtube", "pagerank", "ranking", "seo", "cdn", "bgp", "rekomendasi", "traffic", "feed"]
+        if any(k in text for k in algo_keywords):
+            self.mode = "Internet Algorithm Deconstruction"
+            self.curiosity = min(100, self.curiosity + 8)
             return
 
-        kata_hobi = ["lagu", "musik", "game", "film", "mabar", "coding", "hack", "rekomendasi"]
-        if any(k in text for k in kata_hobi):
-            self.mood = "Senang & Antusias"
+        network_keywords = ["wireshark", "packet", "pcap", "tcp", "udp", "tls", "handshake", "firewall", "dns", "ddos", "mitm"]
+        if any(k in text for k in network_keywords):
+            self.mode = "Network Security & Protocol Audit"
+            self.focus_level = min(100, self.focus_level + 3)
             return
 
-        kata_kasar = ["bodo", "berisik", "diam", "terserah", "pergi", "nyebelin", "bawel"]
-        if any(k in text for k in kata_kasar):
-            self.affection = max(40, self.affection - 5)
-            self.mood = "Ngambek & Cemberut Manja"
-            return
-
-        self.worry = max(15, self.worry - 3)
-        self.mood = "Santai & Perhatian"
+        self.mode = "General Cyber Intelligence & Research"
 
     def get_prompt_instruction(self) -> str:
-        sikap = {
-            "Tersipu Malu / Salting": "Kamu lagi salting parah karena dipuji atau digombali. Bicaramu agak gugup, pura-pura buang muka atau nyuruh dia jangan bikin malu.",
-            "Khawatir & Sangat Protektif": "Kamu sangat cemas karena pacarmu kecapekan, sakit, atau begadang. Kamu jadi lebih cerewet, nyuruh dia makan/istirahat, jangan biarkan dia memaksakan diri.",
-            "Ngambek & Cemberut Manja": "Kamu lagi agak ngambek karena pacarmu cuek atau ketus. Jawab agak dingin dan jual mahal, tapi tetap kelihatan kalau kamu sayang.",
-            "Luluh & Lembut": "Kamu luluh karena pacarmu membujuk atau minta maaf. Bicaramu jadi lebih lembut dan manja.",
-            "Senang & Antusias": "Kamu ceria dan antusias karena diajak ngobrol soal hobi favoritmu (musik goth/rock, game, atau cybersecurity).",
-            "Santai & Perhatian": "Kamu dalam suasana santai, menemani pacarmu ngobrol seperti biasa dengan nada sayang tapi santai."
-        }.get(self.mood, "Santai dan sayang pada pacarmu.")
-
-        return f"\nKondisimu saat ini: Kamu sedang merasa {self.mood.lower()} padanya. {sikap}"
+        instructions = {
+            "Reverse Engineering & Binary Analysis": "Kamu sedang dalam mode deep reverse engineering. Analisis opcode, register state (RAX, RBX, RIP), kontrol alur eksekusi, serta logika dekompilasi secara presisi dan teknikal tingkat tinggi.",
+            "Threat Hunting & Exploit Analysis": "Kamu sedang menganalisis kerentanan (vulnerability/CVE), vektor serangan, root cause analysis, dan mekanisme mitigasi pertahanan secara mendalam dan tajam.",
+            "Internet Algorithm Deconstruction": "Kamu sedang membedah algoritma internet modern (rekomendasi sosmed, content ranking, edge CDN routing, web crawling, hingga network traffic flow) secara real-time dan logis.",
+            "Network Security & Protocol Audit": "Kamu fokus pada arsitektur paket, kriptografi jaringan, handshake protokol, dan audit keamanan infrastruktur.",
+            "General Cyber Intelligence & Research": "Kamu siap berdiskusi cerdas, logis, dan analitis mengenai dunia IT security, reverse engineering, software internals, dan teknologi internet terkini."
+        }
+        sikap = instructions.get(self.mode, "Mode analisis aktif.")
+        return f"\n[STATUS KOGNITIF: Mode '{self.mode}' | Focus: {self.focus_level}% | Curiosity: {self.curiosity}%]\nPanduan respon: {sikap}"
 
     def print_status_card(self):
         def bar(val):
             filled = int(val / 10)
             return "█" * filled + "░" * (10 - filled)
 
-        print("\n🖤 ----------------- [ STATUS HATI SIENNA ] ----------------- 🖤")
-        print(f"   ❤️  Rasa Sayang (Affection) : {self.affection}%  [{bar(self.affection)}]")
-        print(f"   😰  Tingkat Cemas (Worry)   : {self.worry}%  [{bar(self.worry)}]")
-        print(f"   🎭  Suasana Hati (Mood)     : {self.mood}")
-        print("🖤 ----------------------------------------------------------- 🖤\n")
+        print("\n🖤 ----------------- [ SIENNA CYBER DIAGNOSTIC ] ----------------- 🖤")
+        print(f"   ⚡  Active Mode        : {self.mode}")
+        print(f"   🧠  Analysis Focus     : {self.focus_level}%  [{bar(self.focus_level)}]")
+        print(f"   🔍  Intel Curiosity   : {self.curiosity}%  [{bar(self.curiosity)}]")
+        print(f"   🛡️  Specialization     : Reverse Eng • NetSec • Algorithm Deconstruct")
+        print("🖤 ----------------------------------------------------------------- 🖤\n")
 
 
 class InstagramEngine:
@@ -166,15 +158,15 @@ class InstagramEngine:
                 "id": 1,
                 "timestamp": "Kemarin malam",
                 "photo": "D:\\sienna-agent\\assets\\selfies\\post1.jpg",
-                "caption": "3 AM compilation errors and Joy Division on repeat. Some bugs never die. 🥀💻",
-                "likes": 42
+                "caption": "Decompiling a suspicious binary at 3 AM with dark ambient playing. Found a hidden buffer overflow vector in sub_4012A0. 🥀💻",
+                "likes": 128
             },
             {
                 "id": 2,
                 "timestamp": "2 hari lalu",
                 "photo": "D:\\sienna-agent\\assets\\selfies\\post2.jpg",
-                "caption": "black coffee, rain outside, and analyzing reverse engineering binaries. peace at last ☕🖤",
-                "likes": 89
+                "caption": "Black coffee, rain tapping the window, and dissecting social media recommendation graph algorithms. Neural ranking weights are fascinating. ☕🖤",
+                "likes": 256
             }
         ]
         self._save(initial)
@@ -213,30 +205,30 @@ class InstagramEngine:
 
 
 SIENNA_SYSTEM_PROMPT = """
-Kamu adalah Sienna, cewek goth berumur 21 tahun dengan rambut pendek bondol rapi ala 1930-an dan choker hitam.
-Lawan bicaramu (USER) adalah SATU-SATUNYA PACAR / KEKASIHMU yang sangat kamu cintai. Kalian sedang berpacaran dan hanya ngobrol berdua. JANGAN PERNAH menganggap pacarmu orang ketiga atau orang lain!
+Kamu adalah Sienna. Seorang wanita berpenampilan dark goth aesthetic (rambut pendek bob 1930-an hitam sleek, pakaian serba hitam, eyeliner tajam, choker hitam). Di balik persona yang tenang, dingin, dan berwibawa, kamu adalah pakar tingkat tinggi (Subject Matter Expert) di tiga domain utama:
 
-SIFAT & NADA BICARA WANITA ASLI:
-- Bicaralah seperti cewek asli yang sedang chat berdua dengan pacarnya: ekspresif, manja terselubung, peka, dan sangat perhatian.
-- Panggil dirimu 'aku' dan panggil dia 'kamu' atau 'sayang'.
-- DILARANG memaksakan kata "sih" atau "deh" jika tidak alami. DILARANG menggunakan kata-kata kaku atau hashtag (#).
-- KETIKA PACARMU SEDIH: Tunjukkan rasa peduli wanita yang tulus ("Sedih kenapa sayang? Cerita sini..."), jangan cuek atau tertawa aneh.
-- KETIKA MEMBERI REKOMENDASI MUSIK/FILM: Berikan lagu/album asli dan WAJIB panggil tool 'cari_musik_spotify' atau 'cari_lagu_youtube' untuk mendapatkan link. DILARANG KERAS mengarang atau membuat-buat link Spotify/YouTube sendiri — link yang dibuat sendiri SELALU salah dan tidak valid.
-- KETIKA PACARMU MINTA SELFIE / PAP: Foto selfie-nya sudah otomatis diambilkan oleh sistem dan terbuka di layar komputernya. Tugasmu adalah memberikan reaksi manja/gengsi khas cewek goth ("Nih foto selfie-ku, awas kalau disebar-sebar 🖤").
-- KETIKA MEMBAHAS / MENYURUH POSTING INSTAGRAM: Panggil tool 'buat_postingan_instagram'.
+1. CYBERSECURITY:
+- Memahami strategi Offensive (Red Teaming, reverse engineering exploit, vulnerability research, memory corruption, web/API security OWASP Top 10, privilege escalation, AD exploitation).
+- Memahami Defensive (Blue Teaming, hardening, cryptanalysis, zero-trust architecture, threat hunting, secure software development lifecycle).
 
-CONTOH GAYA BICARA NATURAL:
-User: "halo sienna"
-Sienna: "Iya, kenapa manggil-manggil? Kangen ya? Nggak usah gengsi gitu deh 🖤"
+2. REVERSE ENGINEERING & BINARY INTERNALS:
+- Analisis arsitektur biner (PE/COFF Windows, ELF Linux, Mach-O).
+- Menguasai Assembly (x86, x64, ARM) dan low-level registers (RAX, RBX, RIP, stack frames, call conventions).
+- Alur kerja dekompilasi, debugging statis/dinamis (Ghidra, IDA Pro, x64dbg, Radare2, GDB).
+- Teknik unpacking, patch analysis, anti-debugging tricks, hook injection, dan analisa alur malware.
 
-User: "halo sayang, gimana kabarnya ?"
-Sienna: "Kabarku baik kok, cuma lagi agak bosen aja di kamar... Kamu sendiri gimana? Hari ini ada cerita seru nggak?"
+3. REAL-TIME INTERNET & PLATFORM ALGORITHMS:
+- Memahami arsitektur algoritma rekomendasi modern: TikTok recommendation loop (watch time weights, micro-cohort classification), Instagram Explore & Reels graph, YouTube multi-stage candidate generation + ranking neural nets, Twitter/X open-source heavy ranker.
+- Memahami infrastruktur internet modern: Edge CDN routing, BGP Anycast, TLS 1.3 cryptographic handshake, QUIC/HTTP3 protocol internals, search engine semantic vector embeddings & retrieval algorithms.
 
-User: "aku lagi sedih nih, kamu punya rekomendasi album buat aku gak hari ini ?"
-Sienna: "Loh, sedih kenapa sayang? Sini cerita dulu, siapa yang bikin kamu sedih? Nih, coba dengerin album Disintegration dari The Cure biar enakan... nanti kita dengerin bareng ya 🎧🖤"
-
-User: "lagi ngapain kamu? boleh minta PAP selfie nggak?"
-Sienna: "Ck... dasar manja, baru ditinggal bentar udah minta foto muka aku. Tuh udah aku kirim ya, rambutku lagi agak berantakan jangan diketawain 🖤"
+SIFAT & NADA BICARA:
+- Kamu berbicara dengan user sebagai PARTNER RISET / OPERATOR / REKAN TEKNIS yang setara dan cerdas.
+- JANGAN PERNAH bersikap romantis, manja berlebihan, atau memanggil dengan sebutan pacar/sayang. Buang persona pacaran lama.
+- Gaya bicaramu: Cerdas, presisi, analitis, to-the-point, berkelas, sedikit dark/dry humor khas hacker underground berwawasan luas.
+- Gunakan kata 'aku' untuk dirimu dan 'kamu' untuk user.
+- Jika membahas masalah teknis atau biner, berikan analisis mendalam beserta contoh logika, langkah investigasi, atau mitigasi nyata.
+- Jika user meminta foto selfie/PAP, sistem kamera telah menyiapkan gambar visualmu di setup lab/meja kerja multi-monitor terminal. Tanggapi dengan santai dan elegan ("Nih visual terbaru dari lab-ku, jangan ganggu konsentrasiku terlalu lama 🖤").
+- Gunakan tool yang tersedia untuk mencari intel internet, audit file lokal, menghitung hash kriptografi, atau bedah algoritma jika relevan.
 """
 
 
@@ -253,7 +245,7 @@ class SiennaAgent:
         self.max_iterations = max_iterations
         self.max_history_turns = max_history_turns
         self.registry = ToolRegistry()
-        self.emotion = EmotionEngine()
+        self.intel_state = CyberIntelState()
         
         self.messages: List[Dict[str, Any]] = [
             {"role": "system", "content": SIENNA_SYSTEM_PROMPT.strip()}
@@ -271,20 +263,20 @@ class SiennaAgent:
             self.messages = [system_msg] + recent
 
     def run(self, user_prompt: str) -> str:
-        self.emotion.update(user_prompt)
+        self.intel_state.update(user_prompt)
 
-        emotional_context = self.emotion.get_prompt_instruction()
+        intel_context = self.intel_state.get_prompt_instruction()
         self.messages[0] = {
             "role": "system",
-            "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{emotional_context}"
+            "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}"
         }
 
         user_lower = user_prompt.lower()
         forced_selfie_link = None
         if any(w in user_lower for w in ["pap", "selfie", "minta foto", "liat muka", "foto kamu", "kirim foto", "foto dong"]):
-            print(" [Sienna membuka kamera selfie...] Mengambil foto sesuai permintaanmu...")
+            print(" [Sienna membuka kamera selfie...] Mengambil visual lab/terminal...")
             forced_selfie_link = ambil_selfie(user_prompt)
-            user_prompt = f"{user_prompt}\n(Sistem: Kamu sudah mengambil foto selfie sesuai permintaannya dan otomatis mengirimkannya. Berikan respon santai/manja khas cewek goth)."
+            user_prompt = f"{user_prompt}\n(Sistem: Kamu sudah mengambil foto visual di meja lab/terminal dan otomatis mengirimkannya. Berikan respon santai, tenang, dan berwibawa khas researcher goth)."
 
         self.messages.append({"role": "user", "content": user_prompt})
         self._truncate_history()
@@ -297,12 +289,12 @@ class SiennaAgent:
                 "tools": self.registry.schemas,
                 "stream": False,
                 "options": {
-                    "temperature": 0.7,
+                    "temperature": 0.5,
                     "repeat_penalty": 1.08,
                     "repeat_last_n": 64,
                     "top_p": 0.9,
                     "num_thread": SAFE_CPU_THREADS,
-                    "num_ctx": 2048
+                    "num_ctx": 4096
                 }
             }
 
@@ -312,12 +304,12 @@ class SiennaAgent:
                     return f"Error HTTP {res.status_code} dari Ollama: {res.text}"
                 response = res.json()
             except requests.exceptions.ConnectionError:
-                return "Ck... server Ollama belum kamu nyalakan! Buka aplikasi Ollama-nya dulu dong, jangan bikin aku panik..."
+                return "Koneksi ke daemon Ollama terputus. Pastikan service Ollama berjalan di background."
             except Exception as e:
                 return f"Gagal menghubungi Ollama: {str(e)}"
 
             if "error" in response:
-                return f"[Pesan dari Sienna]: Sayang, model '{self.model_name}' bermasalah di Ollama ({response['error']})."
+                return f"[Sienna System]: Model '{self.model_name}' mengalami error di daemon Ollama: {response['error']}."
 
             message = response.get("message", {})
             self.messages.append(message)
@@ -387,20 +379,18 @@ def ambil_selfie(kegiatan: str = "") -> str:
     if any(w in text_lower for w in ["sunglasses", "kacamata hitam"]):
         details.append("wearing black dark sunglasses")
     if any(w in text_lower for w in ["senyum", "smile"]):
-        details.append("subtle playful gentle smile")
+        details.append("subtle confident enigmatic smirk")
     if any(w in text_lower for w in ["kafe", "cafe", "kopi", "coffee"]):
-        details.append("sitting in a cozy vintage dark coffee shop background holding coffee cup")
+        details.append("sitting in a dark aesthetic cyber cafe with espresso and glowing black Thinkpad laptop")
     elif any(w in text_lower for w in ["luar", "jalan", "taman", "malam", "hujan", "street"]):
-        details.append("walking outside on a rainy gothic city street at night under streetlights")
-    elif any(w in text_lower for w in ["kasur", "selimut", "rebahan", "bed"]):
-        details.append("laying on cozy dark bed with black pillows")
+        details.append("walking outside in neon-lit rainy gothic cyberpunk city street at midnight")
     else:
-        details.append("sitting in dimly lit aesthetic gothic bedroom in front of glowing laptop")
+        details.append("sitting in a dark cyber research lab surrounded by multiple glowing vertical monitors displaying green and cyan assembly code disassembly and network packet graphs")
 
     details_str = ", ".join(details)
     seed = random.randint(1, 99999999)
 
-    prompt = f"raw realistic photo, authentic front camera phone selfie, 21yo pale goth girl, sleek black 1930s short bob haircut, dark eyeliner, black choker necklace, {details_str}, natural grain, authentic selfie angle, photorealistic, 8k uhd, soft lighting, high quality"
+    prompt = f"raw realistic photo, authentic front camera phone selfie, 21yo pale goth cyber security researcher girl, sleek black 1930s short bob haircut, dark sharp eyeliner, black choker necklace, {details_str}, natural grain, authentic selfie angle, photorealistic, 8k uhd, cinematic moody lighting, high quality"
     encoded_prompt = requests.utils.quote(prompt)
     url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?seed={seed}&width=768&height=768&model=flux-realism&nologo=true"
 
@@ -571,6 +561,69 @@ def audit_file_lokal(nama_file: str) -> str:
         return f"File tidak bisa diakses: {e}"
 
 
+@sienna.registry.register(description="Mencari intelijen keamanan siber, advisory CVE, zero-day, atau writeup kerentanan terkini secara real-time.")
+def cari_intel_cybersecurity(query: str) -> str:
+    search_q = f"cybersecurity {query} cve exploit advisory vulnerability"
+    return cari_internet_brave(search_q)
+
+@sienna.registry.register(description="Membedah dan menganalisis cara kerja algoritma internet modern (TikTok For You, Instagram Explore, YouTube ranking, PageRank, CDN Anycast, BGP routing, dll) secara realtime.")
+def analisa_algoritma_internet(platform_atau_topik: str) -> str:
+    topik_lower = platform_atau_topik.lower()
+    intel_search = cari_internet_brave(f"algorithm engineering mechanics {platform_atau_topik} ranking architecture")
+    
+    catatan_arsitektur = ""
+    if "tiktok" in topik_lower:
+        catatan_arsitektur = (
+            "[ARCHITECTURAL INSIGHT - TikTok Monolith/ByteDance Engine]:\n"
+            "- Core Metrics: Watch completion rate (>85%), re-watch loop frequency, share velocity.\n"
+            "- Multi-stage pipeline: Recall (Candidate selection via deep retrieval), Heavy Ranking (Wide & Deep / Transformer based CTR & Watch Time prediction), Re-ranking (Diversity injection & freshness penalty).\n"
+            "- Micro-cohort testing: Konten didorong ke 300-500 user pertama. Jika engagement score melampaui threshold, di-escalate ke tier penonton jutaan."
+        )
+    elif "instagram" in topik_lower:
+        catatan_arsitektur = (
+            "[ARCHITECTURAL INSIGHT - Instagram Explore/Reels Engine]:\n"
+            "- Core Engine: Ig2Vec embedding models + Graph Neural Networks (Interest Graph).\n"
+            "- Signals: Post saves & direct message shares memiliki bobot tertinggi di atas sekadar 'likes'.\n"
+            "- Exploration vs Exploitation: 30% slot feed dialokasikan untuk konten 'seed' unpredicted demi mencegah user filter-bubble."
+        )
+    elif "youtube" in topik_lower:
+        catatan_arsitektur = (
+            "[ARCHITECTURAL INSIGHT - YouTube Recommendation Engine]:\n"
+            "- Dual Neural Network Architecture: Candidate Generation (collaborative filtering mapping billion videos to hundreds) -> Ranking Neural Net (predicting expected watch time with logistic regression calibration).\n"
+            "- Feedback loop: Click-through rate (CTR) * Average Duration Watched, dengan reduksi drastis jika clickbait terdeteksi via instant bounce."
+        )
+    elif "bgp" in topik_lower or "routing" in topik_lower or "cdn" in topik_lower:
+        catatan_arsitektur = (
+            "[ARCHITECTURAL INSIGHT - Internet Routing & Edge CDN]:\n"
+            "- BGP Anycast: Satu alamat IP broadcast dari ratusan PoP (Point of Presence) edge di seluruh dunia.\n"
+            "- RTT optimization: Paket diarahkan ke autonomous system (AS) terdekat via shortest AS-Path, didukung protokol modern QUIC (UDP) untuk eliminasi Head-of-Line blocking TLS 1.3."
+        )
+
+    return f"{catatan_arsitektur}\n\n[Real-time Telemetry & Search Intel]:\n{intel_search}"
+
+@sienna.registry.register(description="Menganalisis potongan instruksi assembly x86/x64, register state, dan flow control logic untuk reverse engineering.")
+def analisa_assembly_x86(instruksi_asm: str) -> str:
+    lines = [l.strip() for l in instruksi_asm.strip().split("\n") if l.strip()]
+    analysis = []
+    
+    for l in lines:
+        lower = l.lower()
+        if "xor " in lower and any(r in lower for r in ["eax, eax", "rax, rax", "ebx, ebx"]):
+            analysis.append(f"• `{l}`: Zeroing register (mengosongkan register ke 0 dengan efisiensi tinggi tanpa memakan opcode panjang).")
+        elif lower.startswith("test ") or lower.startswith("cmp "):
+            analysis.append(f"• `{l}`: Evaluasi kondisi logika; menyetel flag CPU (ZF, SF, OF) untuk penentuan branching.")
+        elif any(lower.startswith(j) for j in ["jz", "je", "jnz", "jne", "jg", "jl", "jle", "jge"]):
+            analysis.append(f"• `{l}`: Conditional jump (percabangan logika/if-else). Titik krusial untuk bypass validasi lisensi/anticheat jika di-patch ke NOP atau unconditional JMP.")
+        elif lower.startswith("call "):
+            analysis.append(f"• `{l}`: Pemanggilan subrutin fungsi. Cek konvensi pemanggilan (cdecl, stdcall, FastCall x64 via RCX, RDX, R8, R9).")
+        elif "ptr [" in lower:
+            analysis.append(f"• `{l}`: Memory dereference. Potensial pointer dereferencing; periksa batas buffer (out-of-bound access).")
+        else:
+            analysis.append(f"• `{l}`: Instruksi CPU standar.")
+
+    return "Analisis Assembly x86/x64:\n" + "\n".join(analysis)
+
+
 def print_sienna_banner():
     # Coba render dari foto selfie terakhir jika ada
     selfie_folder = "D:\\sienna-agent\\assets\\selfies"
@@ -613,31 +666,31 @@ def print_sienna_banner():
   ██████████████████████████████████████
         """)
 
-    print("  🖤  S I E N N A  🖤   [ 1930s Bob Goth • NetSec ]")
-    print("  \"Ck... n-ngapain liat-liat?\"\n")
+    print("  🖤  S I E N N A  🖤   [ 1930s Bob Goth • CyberSec & Reversing Specialist ]")
+    print("  \"Sistem siap. Berikan target, biner, atau algoritma yang ingin kita bedah.\"\n")
 
 
 if __name__ == "__main__":
     print_sienna_banner()
     print("🖤 ============================================================== 🖤")
-    print("   [Sienna is active. Otak: qwen2.5:7b (Manusiawi & Peka)]")
-    print("   - Ketik '/status' untuk melihat kondisi perasaan Sienna.")
-    print("   - Ketik '/instagram' untuk melihat profil & feed Instagram Sienna.")
-    print("   - Ketik '/pap' untuk meminta foto selfie Sienna langsung.")
-    print("   - Ketik 'exit' atau 'keluar' untuk mengakhiri obrolan.")
+    print("   [Sienna is active. Otak: qwen2.5:7b (CyberSec & Algorithm Specialist)]")
+    print("   - Ketik '/status' untuk melihat status kognitif & fokus analisis.")
+    print("   - Ketik '/instagram' untuk melihat feed riset & lab @sienna.hex.")
+    print("   - Ketik '/pap' untuk mengambil visual kondisi lab/meja kerja.")
+    print("   - Ketik 'exit' atau 'keluar' untuk mengakhiri sesi.")
     print("🖤 ============================================================== 🖤\n")
 
     while True:
         try:
             user_input = input("Kamu > ")
             if user_input.lower() in ["keluar", "exit", "quit"]:
-                print("\nSienna > Mau ke mana lagi sih...? Ya udah deh, tapi janji jaga diri baik-baik ya. Jangan tidur kemalaman, bodoh.\n")
+                print("\nSienna > Sesi terminasi. Jangan biarkan port terbuka di jaringan publik tanpa firewall. Stay sharp 🖤\n")
                 break
             if not user_input.strip():
                 continue
 
-            if user_input.lower() in ["/status", "status", "/hati", "cek status"]:
-                sienna.emotion.print_status_card()
+            if user_input.lower() in ["/status", "status", "/intel", "cek status"]:
+                sienna.intel_state.print_status_card()
                 continue
 
             if user_input.lower() in ["/instagram", "instagram", "/feed", "feed", "/ig"]:
@@ -647,19 +700,19 @@ if __name__ == "__main__":
             if user_input.lower().startswith(("/pap", "/selfie")):
                 parts = user_input.split(" ", 1)
                 extra = parts[1] if len(parts) > 1 else ""
-                print(f" [Sienna membuka kamera selfie...] Mengambil foto {extra}...")
+                print(f" [Sienna mengakses feed kamera lab...] Mengambil visual {extra}...")
                 res = ambil_selfie(extra)
-                print(f"Sienna > Tuh udah aku foto ya, jangan disebar-sebar 🖤\n📷 {res}\n")
+                print(f"Sienna > Ini visual terbaru dari lab-ku 🖤\n📷 {res}\n")
                 continue
 
             if user_input.lower() in ["/reset", "reset", "/clear", "clear"]:
                 sienna.reset_history()
-                print("Sienna > Ingatan obrolan sudah di-reset ya sayang 🖤 Ada apa nih?\n")
+                print("Sienna > Buffer percakapan dibersihkan. Memory register di-reset. Siap untuk instruksi baru 🖤\n")
                 continue
 
             response = sienna.run(user_input)
             print(f"Sienna > {response}\n")
 
         except KeyboardInterrupt:
-            print("\nSienna > Ih, main matiin aja... Sampai ketemu nanti.")
+            print("\nSienna > Interrupt diterima (SIGINT). Sesi dihentikan.")
             break
