@@ -756,6 +756,14 @@ def play_gta3_audio():
         except Exception:
             pass
 
+def play_5000_audio():
+    vbs_path = "D:\\sienna-agent\\assets\\audio\\play_5000.vbs"
+    if os.path.exists(vbs_path):
+        try:
+            subprocess.Popen(["wscript", vbs_path], creationflags=0x08000000)
+        except Exception:
+            pass
+
 def handle_easter_eggs(raw_input: str) -> bool:
     clean = raw_input.strip().lower().replace(" ", "").replace("/", "").replace("!", "").replace("-", "")
 
@@ -827,6 +835,11 @@ def handle_easter_eggs(raw_input: str) -> bool:
             "[bold #00f0ff]SIENNA[/bold #00f0ff] > [bold #00f0ff]Now playing: Eraserheads - Julie Tearjerky.[/bold #00f0ff] "
             f"[white]Browser diluncurkan untuk memutar lagunya ([cyan]{url}[/cyan]) 🎧🖤[/white]\n"
         )
+        return True
+
+    # 8. 5000: Silent audio trigger (memutar suara tanpa kata-kata apapun)
+    if clean in ["5000", "5.000", "limaribu"]:
+        play_5000_audio()
         return True
 
     return False
