@@ -789,17 +789,14 @@ def handle_easter_eggs(raw_input: str) -> bool:
     # 3. starburster: Fontaines D.C. - Romance Color Palette
     if clean == "starburster":
         terminal_theme.apply_romance()
-        panel_msg = (
-            "[bold #ff2d75]🥀💔 THEME OVERRIDE: FONTAINES D.C. // ROMANCE (2024) 💔🥀[/bold #ff2d75]\n\n"
-            "[bold #a6ff00]\"I wanna make a lot of money, be another man...\"[/bold #a6ff00]\n\n"
-            "[white]Palet tema terminal disinkronkan ke album [bold #ff2d75]Romance[/bold #ff2d75]:\n"
-            "• Bubblegum Neon Pink ([bold #ff2d75]#ff2d75[/bold #ff2d75])\n"
-            "• Acid Lime Green ([bold #a6ff00]#a6ff00[/bold #a6ff00])\n"
-            "• Sky Blue Cyan ([bold #38b6ff]#38b6ff[/bold #38b6ff])[/white]"
+        console.print("\n[bold #ff2d75]system activated[/bold #ff2d75]\n")
+        console.print(
+            f"{terminal_theme.prompt_sienna} > [bold #a6ff00]\"I wanna make a lot of money, be another man...\"[/bold #a6ff00] 🥀💔\n\n"
+            "[white]Palet tema terminal disinkronkan ke album [bold #ff2d75]Romance[/bold #ff2d75] (Fontaines D.C.):[/white]\n"
+            "• [bold #ff2d75]Bubblegum Neon Pink[/bold #ff2d75] (#ff2d75)\n"
+            "• [bold #a6ff00]Acid Lime Green[/bold #a6ff00] (#a6ff00)\n"
+            "• [bold #38b6ff]Sky Blue Cyan[/bold #38b6ff] (#38b6ff)\n"
         )
-        console.print()
-        console.print(Panel(panel_msg, title="[bold #ff2d75]◈ FONTAINES D.C. • STARBURSTER ◈[/bold #ff2d75]", border_style="#ff2d75", box=box.DOUBLE))
-        console.print()
         return True
 
     # 4. shesojulia: Charli XCX - brat Slime Green Palette
