@@ -7,6 +7,8 @@ import ctypes
 import inspect
 import hashlib
 import requests
+import subprocess
+import webbrowser
 from datetime import datetime
 from bs4 import BeautifulSoup
 from typing import Callable, Dict, Any, List
@@ -705,7 +707,159 @@ def audit_file_lokal(nama_file: str) -> str:
         return f"File tidak bisa diakses: {e}"
 
 
-# ================= AESTHETIC TERMINAL INTERFACE =================
+# ================= AESTHETIC TERMINAL INTERFACE & EASTER EGGS =================
+
+class TerminalTheme:
+    def __init__(self):
+        self.name = "default"
+        self.border_color = "#7928ca"
+        self.accent_color = "#00f0ff"
+        self.highlight_color = "#ff007f"
+        self.status_color = "#39ff14"
+        self.prompt_user = "[bold #ff007f]Operator ❯ [/bold #ff007f]"
+        self.prompt_sienna = "[bold #00f0ff]SIENNA[/bold #00f0ff] [dim]• NetSec & Reversing Specialist[/dim]"
+
+    def apply_gta3(self):
+        self.name = "gta3"
+        self.border_color = "#ff9900"
+        self.accent_color = "#00bfff"
+        self.highlight_color = "#ffd700"
+        self.status_color = "#00ffff"
+        self.prompt_user = "[bold #ff9900]Claude Speed ❯ [/bold #ff9900]"
+        self.prompt_sienna = "[bold #00bfff]LIBERTY CITY RADIO // GTA III[/bold #00bfff]"
+
+    def apply_romance(self):
+        self.name = "romance"
+        self.border_color = "#ff2d75"  # Bubblegum Hot Pink album Romance
+        self.accent_color = "#38b6ff"  # Sky Blue
+        self.highlight_color = "#a6ff00"  # Lime Green
+        self.status_color = "#ff2d75"
+        self.prompt_user = "[bold #ff2d75]Starburster ❯ [/bold #ff2d75]"
+        self.prompt_sienna = "[bold #a6ff00]ROMANCE • FONTAINES D.C.[/bold #a6ff00]"
+
+    def apply_brat(self):
+        self.name = "brat"
+        self.border_color = "#8ace00"  # Slime Green album brat
+        self.accent_color = "#8ace00"
+        self.highlight_color = "#ffffff"
+        self.status_color = "#8ace00"
+        self.prompt_user = "[bold #8ace00]365 Party Girl ❯ [/bold #8ace00]"
+        self.prompt_sienna = "[bold #8ace00]BRAT • CHARLI XCX[/bold #8ace00]"
+
+terminal_theme = TerminalTheme()
+
+def play_gta3_audio():
+    vbs_path = "D:\\sienna-agent\\assets\\audio\\play_gta3.vbs"
+    if os.path.exists(vbs_path):
+        try:
+            subprocess.Popen(["wscript", vbs_path], creationflags=0x08000000)
+        except Exception:
+            pass
+
+def handle_easter_eggs(raw_input: str) -> bool:
+    clean = raw_input.strip().lower().replace(" ", "").replace("/", "").replace("!", "").replace("-", "")
+
+    # 1. chittychittybangbang: GTA 3 Theme + Intro Sound
+    if clean == "chittychittybangbang":
+        terminal_theme.apply_gta3()
+        play_gta3_audio()
+        panel_msg = (
+            "[bold #ffd700]🚗💨 CHEAT ACTIVATED: FLYING CARS // GTA III INTRO LOADED 📻[/bold #ffd700]\n\n"
+            "[white]Selamat datang di Liberty City, 2001. Mobil-mobil mulai melayang di udara...\n"
+            "Audio intro Grand Theft Auto III sedang diputar di radionya.\n"
+            "Warna tema terminal dialihkan ke [bold #ff9900]GTA III Gold & Liberty Blue[/bold #ff9900].[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #ff9900]◈ GRAND THEFT AUTO III ◈[/bold #ff9900]", border_style="#ff9900", box=box.DOUBLE))
+        console.print()
+        return True
+
+    # 2. itslit: Travis Scott Ad-lib
+    if clean in ["itslit", "it'slit", "lit"]:
+        panel_msg = (
+            "[bold #ff3300]🔥 LA FLAME! 🔥[/bold #ff3300]\n\n"
+            "[white]Straight up! Rodeo mode engaged. Cactus Jack sent you? 🌵⚡\n"
+            "Bass boosted, 808s booming in the NetSec lab.[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #ff3300]TRAVIS SCOTT AD-LIB[/bold #ff3300]", border_style="#ff3300", box=box.ROUNDED))
+        console.print()
+        return True
+
+    # 3. starburster: Fontaines D.C. - Romance Color Palette
+    if clean == "starburster":
+        terminal_theme.apply_romance()
+        panel_msg = (
+            "[bold #ff2d75]🥀💔 THEME OVERRIDE: FONTAINES D.C. // ROMANCE (2024) 💔🥀[/bold #ff2d75]\n\n"
+            "[bold #a6ff00]\"I wanna make a lot of money, be another man...\"[/bold #a6ff00]\n\n"
+            "[white]Palet tema terminal disinkronkan ke album [bold #ff2d75]Romance[/bold #ff2d75]:\n"
+            "• Bubblegum Neon Pink ([bold #ff2d75]#ff2d75[/bold #ff2d75])\n"
+            "• Acid Lime Green ([bold #a6ff00]#a6ff00[/bold #a6ff00])\n"
+            "• Sky Blue Cyan ([bold #38b6ff]#38b6ff[/bold #38b6ff])[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #ff2d75]◈ FONTAINES D.C. • STARBURSTER ◈[/bold #ff2d75]", border_style="#ff2d75", box=box.DOUBLE))
+        console.print()
+        return True
+
+    # 4. shesojulia: Charli XCX - brat Slime Green Palette
+    if clean in ["shesojulia", "she'sojulia", "brat", "charli"]:
+        terminal_theme.apply_brat()
+        panel_msg = (
+            "[bold #8ace00]💚 BUMPIN' THAT // BRAT ERA CHARLI XCX 💚[/bold #8ace00]\n\n"
+            "[bold white]\"When you're in the mirror, looking at your screen... You're so Julia.\"[/bold white]\n\n"
+            "[white]Slime green aesthetic diaktifkan di seluruh konsol terminal.\n"
+            "365 party girl, club classics and high-speed telemetry only.[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #8ace00]◈ CHARLI XCX • BRAT ◈[/bold #8ace00]", border_style="#8ace00", box=box.HEAVY))
+        console.print()
+        return True
+
+    # 5. indomie: Jingle 90an
+    if clean == "indomie":
+        panel_msg = (
+            "[bold #ffcc00]🍜 SELERAKU! 🍜[/bold #ffcc00]\n\n"
+            "[white]\"Dari Sabang sampai Merauke... dari Timor sampai ke Rote...\"\n"
+            "Indomie... Seleraku! Jingle legendaris era 90an berkumandang di lab.\n"
+            "Aroma mie goreng plus telur setengah matang jam 2 pagi emang bahan bakar terbaik hacker 😋[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #ffcc00]INDOMIE SELERAKU (90s NOSTALGIA)[/bold #ffcc00]", border_style="#ffcc00", box=box.ROUNDED))
+        console.print()
+        return True
+
+    # 6. sampoerna: Iklan A Mild 90an
+    if clean in ["sampoerna", "amild", "bukanbasabasi"]:
+        panel_msg = (
+            "[bold #ff0000]🚬 BUKAN BASA BASI!! 🚬[/bold #ff0000]\n\n"
+            "[white]Tanya kenapa? Karena di dunia biner dan reverse engineering,\n"
+            "kita butuh eksekusi nyata, bukan sekadar basa-basi 👊⚡ (A Mild 90s spirit).[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #ff0000]SAMPOERNA A MILD (90s ICONIC)[/bold #ff0000]", border_style="#ff0000", box=box.ROUNDED))
+        console.print()
+        return True
+
+    # 7. julietearjerky: Eraserheads Julie Tearjerky Auto-play
+    if clean in ["julietearjerky", "julie"]:
+        url = "https://youtube.com/watch?v=cQrf_6fEdzI&drli=1"
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+        panel_msg = (
+            "[bold #00f0ff]🎵 NOW PLAYING: Eraserheads - Julie Tearjerky 🎵[/bold #00f0ff]\n\n"
+            f"[white]Browser diluncurkan ke: [cyan]{url}[/cyan]\n"
+            "Salah satu anthem alt-rock 90an terkeren dari Eraserheads sedang diputar untuk menemani sesi hacking kita 🎧🖤[/white]"
+        )
+        console.print()
+        console.print(Panel(panel_msg, title="[bold #00f0ff]ERASERHEADS • JULIE TEARJERKY[/bold #00f0ff]", border_style="#00f0ff", box=box.ROUNDED))
+        console.print()
+        return True
+
+    return False
+
 
 SIENNA_CYBER_ASCII = r"""
  [bold #00f0ff]███████╗[/bold #00f0ff][bold #7928ca]██╗███████╗███╗   ██╗███╗   ██╗ █████╗ [/bold #7928ca]
@@ -726,7 +880,7 @@ def print_sienna_banner():
 
     console.print(Panel(
         banner_content,
-        border_style="#7928ca",
+        border_style=terminal_theme.border_color,
         box=box.DOUBLE,
         subtitle="[bold #39ff14]◈ KERNEL v2.5 • LLM QWEN-7B ACTIVE ◈[/bold #39ff14]",
         subtitle_align="right"
@@ -744,7 +898,7 @@ def print_sienna_banner():
     menu_table.add_row("/reset", "Bersihkan buffer percakapan memori register")
     menu_table.add_row("exit", "Terminasi sesi konsol")
 
-    console.print(Panel(menu_table, title="[bold #ff007f]COMMAND PALETTE[/bold #ff007f]", border_style="#00f0ff", box=box.ROUNDED))
+    console.print(Panel(menu_table, title="[bold #ff007f]COMMAND PALETTE[/bold #ff007f]", border_style=terminal_theme.border_color, box=box.ROUNDED))
     console.print()
 
 
@@ -755,12 +909,16 @@ if __name__ == "__main__":
 
     while True:
         try:
-            user_input = console.input("[bold #ff007f]Operator ❯ [/bold #ff007f]").strip()
+            user_input = console.input(terminal_theme.prompt_user).strip()
             
             if user_input.lower() in ["keluar", "exit", "quit"]:
                 console.print("\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [white]Sesi terminasi. Jangan biarkan port terbuka di jaringan publik tanpa firewall. Stay sharp 🖤[/white]\n")
                 break
             if not user_input:
+                continue
+
+            # Handler Easter Eggs & Cheat Codes
+            if handle_easter_eggs(user_input):
                 continue
 
             if user_input.lower() in ["/status", "status", "/intel", "cek status"]:
@@ -821,8 +979,8 @@ if __name__ == "__main__":
             console.print()
             console.print(Panel(
                 Markdown(response),
-                title="[bold #00f0ff]SIENNA[/bold #00f0ff] [dim]• NetSec & Reversing Specialist[/dim]",
-                border_style="#7928ca",
+                title=terminal_theme.prompt_sienna,
+                border_style=terminal_theme.border_color,
                 box=box.ROUNDED,
                 padding=(1, 2)
             ))
