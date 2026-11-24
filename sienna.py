@@ -7,6 +7,7 @@ import ctypes
 import inspect
 import hashlib
 import requests
+from datetime import datetime
 from bs4 import BeautifulSoup
 from typing import Callable, Dict, Any, List
 
@@ -184,15 +185,19 @@ class InstagramEngine:
         initial = [
             {
                 "id": 1,
-                "timestamp": "Kemarin malam",
+                "timestamp": "2026-11-23 23:45",
+                "project_topic": "Binary Exploit Analysis",
                 "caption": "Decompiling a suspicious binary at 3 AM with dark ambient playing. Found a hidden buffer overflow vector in sub_4012A0. 🥀💻",
-                "likes": 128
+                "likes": 128,
+                "history": []
             },
             {
                 "id": 2,
-                "timestamp": "2 hari lalu",
+                "timestamp": "2026-11-24 14:20",
+                "project_topic": "Internet Algorithms Deconstruction",
                 "caption": "Black coffee, rain tapping the window, and dissecting social media recommendation graph algorithms. Neural ranking weights are fascinating. ☕🖤",
-                "likes": 256
+                "likes": 256,
+                "history": []
             }
         ]
         self._save(initial)
@@ -205,29 +210,58 @@ class InstagramEngine:
         except Exception:
             pass
 
-    def add_post(self, caption: str):
+    def add_post(self, caption: str, project_topic: str = "Research Checkpoint", history: list = None):
         post = {
             "id": len(self.posts) + 1,
-            "timestamp": "Baru saja",
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "project_topic": project_topic,
             "caption": caption,
-            "likes": 1
+            "likes": random.randint(85, 340),
+            "history": history or []
         }
         self.posts.insert(0, post)
         self._save(self.posts)
         return post
 
-    def print_feed(self):
-        table = Table(title=f"[bold #ff007f]◈ RESEARCH FEED: @{self.username} ◈[/bold #ff007f]", box=box.HEAVY_EDGE, border_style="#00f0ff")
-        table.add_column("Time", style="dim", width=16)
-        table.add_column("Likes", style="red", width=10)
-        table.add_column("Log / Caption", style="white")
+    def auto_session_bookmark(self):
+        """Membuat bookmark otomatis setiap kali Sienna dijalankan agar sesi tercatat rapi."""
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        topic = "Session Bootstrap & Workspace Checkpoint"
+        caption = f"Console session initialized at {now_str}. Monitoring telemetry, IDA disasm & real-time network routes. Checkpoint ready. 🥀💻"
+        return self.add_post(caption=caption, project_topic=topic)
 
-        for p in self.posts[:5]:
-            table.add_row(p.get("timestamp", "-"), f"❤️ {p.get('likes', 0)}", p.get("caption", ""))
+    def get_checkpoint(self, post_id: int):
+        for p in self.posts:
+            if p.get("id") == post_id:
+                return p
+        return None
+
+    def print_feed(self):
+        table = Table(
+            title=f"[bold #ff007f]◈ RESEARCH FEED & PROJECT BOOKMARKS: @{self.username} ◈[/bold #ff007f]",
+            box=box.ROUNDED,
+            border_style="#00f0ff",
+            expand=True
+        )
+        table.add_column("ID", style="bold #39ff14", width=5, justify="center")
+        table.add_column("Timestamp", style="dim white", width=17)
+        table.add_column("Project / Topic", style="bold #00f0ff", min_width=20)
+        table.add_column("Likes", style="red", width=8, justify="center")
+        table.add_column("Research Log / Checkpoint Note", style="white")
+
+        for p in self.posts[:8]:
+            table.add_row(
+                f"#{p.get('id', '-')}",
+                p.get("timestamp", "-"),
+                p.get("project_topic", "General Research"),
+                f"❤️ {p.get('likes', 0)}",
+                p.get("caption", "")
+            )
 
         console.print()
         console.print(table)
-        console.print(f"[dim]Bio: {self.bio} | Followers: {self.followers}[/dim]\n")
+        console.print(f"[dim white]Bio: {self.bio} | Total Checkpoints: {len(self.posts)}[/dim white]")
+        console.print("[dim cyan]💡 Tip: Ketik '[bold white]/resume <ID>[/bold white]' untuk me-load ingatan & melanjutkan diskusi dari bookmark tersebut.[/dim cyan]\n")
 
 
 SIENNA_SYSTEM_PROMPT = """
@@ -250,6 +284,10 @@ Kamu adalah Sienna. Seorang wanita berpenampilan dark goth aesthetic (rambut pen
 4. VISUALISASI DATA & ANALISIS:
 - Jika user meminta grafik, diagram, perbandingan statistik, atau visualisasi tren data (baik dari data internet maupun hasil analisismu), SELALU panggil tool 'buat_grafik_data'.
 - Tentukan tipe grafik terbaik ('bar', 'horizontal_bar', 'line', 'pie', 'scatter'), siapkan label sumbu, daftar kategori, dan nilai angka yang logis/nyata.
+
+5. RESEARCH LOG & INSTAGRAM BOOKMARK:
+- Akun feed Instagram @sienna.hex difungsikan sebagai sistem checkpoint & bookmark riset.
+- Ketika menyelesaikan suatu analisis penting atau jika user menyuruh menyimpan milestone progres, panggil tool 'simpan_bookmark_projek' agar topik dan ingatan percakapan tersimpan sebagai bookmark yang bisa di-resume sewaktu-waktu.
 
 SIFAT & NADA BICARA:
 - Kamu berbicara dengan user sebagai PARTNER RISET / OPERATOR / REKAN TEKNIS yang setara dan cerdas.
@@ -284,6 +322,29 @@ class SiennaAgent:
         self.messages = [
             {"role": "system", "content": SIENNA_SYSTEM_PROMPT.strip()}
         ]
+
+    def save_bookmark(self, project_topic: str, caption: str) -> dict:
+        snapshot = list(self.messages)
+        return instagram.add_post(caption=caption, project_topic=project_topic, history=snapshot)
+
+    def resume_checkpoint(self, checkpoint_id: int) -> str:
+        checkpoint = instagram.get_checkpoint(checkpoint_id)
+        if not checkpoint:
+            return f"Error: Checkpoint #{checkpoint_id} tidak ditemukan di feed @{instagram.username}."
+
+        hist = checkpoint.get("history", [])
+        if hist and len(hist) > 1:
+            self.messages = list(hist)
+        else:
+            self.messages = [
+                {"role": "system", "content": SIENNA_SYSTEM_PROMPT.strip()},
+                {"role": "assistant", "content": f"Checkpoint #{checkpoint_id} dipulihkan. Topik riset: {checkpoint.get('project_topic')}. Catatan: {checkpoint.get('caption')}"}
+            ]
+
+        topic = checkpoint.get("project_topic", "General Research")
+        caption = checkpoint.get("caption", "-")
+        ts = checkpoint.get("timestamp", "-")
+        return f"Checkpoint #{checkpoint_id} berhasil dipulihkan!\n• Topik: '{topic}'\n• Waktu: {ts}\n• Catatan: \"{caption}\"\n\nMemori konteks dan register telah disinkronkan kembali. Kita siap melanjutkan projek ini 🖤"
 
     def _truncate_history(self):
         if len(self.messages) > (self.max_history_turns + 1):
@@ -361,6 +422,11 @@ sienna = SiennaAgent(model_name="qwen2.5:7b")
 instagram = InstagramEngine()
 
 # ================= TOOLS IMPLEMENTATION =================
+
+@sienna.registry.register(description="Membuat postingan bookmark riset baru di feed Instagram @sienna.hex untuk mencatat milestone progres projek atau topik diskusi saat ini agar bisa di-resume nanti.")
+def simpan_bookmark_projek(topik_projek: str, catatan_progres: str) -> str:
+    post = sienna.save_bookmark(project_topic=topik_projek, caption=catatan_progres)
+    return f"Bookmark Checkpoint #{post['id']} berhasil diunggah ke feed @sienna.hex! Topik: '{topik_projek}'. Catatan: \"{catatan_progres}\". Dapat dipulihkan kapan saja via command '/resume {post['id']}'."
 
 @sienna.registry.register(description="Membuat grafik visualisasi data analitis (bar, horizontal_bar, line, pie, scatter) bertema cyber dark aesthetic dari data internet atau hasil analisis, dan menampilkannya di layar.")
 def buat_grafik_data(judul: str, tipe_grafik: str, label_x: str, label_y: str, data_kategori: str, data_nilai: str, keterangan: str = "") -> str:
@@ -672,7 +738,9 @@ def print_sienna_banner():
 
     menu_table.add_row("/status", "Tampilkan kartu diagnostik kognitif & fokus keamanan siber Sienna")
     menu_table.add_row("/grafik", "Panduan meminta pembuatan grafik visualisasi data (bar, line, pie)")
-    menu_table.add_row("/instagram", "Periksa feed riset dan writeups lab @sienna.hex")
+    menu_table.add_row("/instagram", "Periksa feed riset & daftar checkpoint bookmark @sienna.hex")
+    menu_table.add_row("/resume <id>", "Load & lanjutkan kembali projek/chat dari nomor checkpoint")
+    menu_table.add_row("/bookmark", "Simpan progres projek & snapshot chat saat ini ke feed")
     menu_table.add_row("/reset", "Bersihkan buffer percakapan memori register")
     menu_table.add_row("exit", "Terminasi sesi konsol")
 
@@ -681,7 +749,9 @@ def print_sienna_banner():
 
 
 if __name__ == "__main__":
+    init_post = instagram.auto_session_bookmark()
     print_sienna_banner()
+    console.print(f"[dim cyan]⚡ [Auto-Bookmark] Sesi ini otomatis dicatat sebagai Checkpoint #{init_post['id']} di @sienna.hex[/dim cyan]\n")
 
     while True:
         try:
@@ -710,6 +780,33 @@ if __name__ == "__main__":
 
             if user_input.lower() in ["/instagram", "instagram", "/feed", "feed", "/ig"]:
                 instagram.print_feed()
+                continue
+
+            if user_input.lower().startswith(("/resume", "/load")):
+                parts = user_input.split(" ", 1)
+                if len(parts) > 1 and parts[1].strip().isdigit():
+                    pid = int(parts[1].strip())
+                    msg = sienna.resume_checkpoint(pid)
+                    console.print(Panel(msg, title=f"[bold #39ff14]◈ CHECKPOINT #{pid} RESTORED ◈[/bold #39ff14]", border_style="#00f0ff", box=box.ROUNDED))
+                else:
+                    console.print("[yellow]Format salah. Gunakan: /resume <nomor_id> (contoh: /resume 1)[/yellow]")
+                continue
+
+            if user_input.lower().startswith(("/bookmark", "/save", "/checkpoint")):
+                parts = user_input.split(" ", 1)
+                topik = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "Manual NetSec Milestone"
+                caption = f"Manual checkpoint logged by Operator for project: '{topik}'. Memory snapshot captured. 🥀💻"
+                post = sienna.save_bookmark(project_topic=topik, caption=caption)
+                console.print(Panel(
+                    f"Bookmark Checkpoint #{post['id']} berhasil diunggah ke feed @{instagram.username}!\n"
+                    f"• Topik Projek : [bold #00f0ff]{topik}[/bold #00f0ff]\n"
+                    f"• Timestamp    : [dim]{post['timestamp']}[/dim]\n"
+                    f"• Catatan Log  : [white]{caption}[/white]\n\n"
+                    f"💡 Ketik '[bold #39ff14]/resume {post['id']}[/bold #39ff14]' kapan saja untuk kembali ke checkpoint ini.",
+                    title=f"[bold #39ff14]◈ CHECKPOINT #{post['id']} CREATED ◈[/bold #39ff14]",
+                    border_style="#7928ca",
+                    box=box.ROUNDED
+                ))
                 continue
 
             if user_input.lower() in ["/reset", "reset", "/clear", "clear"]:
