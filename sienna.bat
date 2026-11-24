@@ -1,5 +1,5 @@
 @echo off
-title Sienna NetSec Agent Console
+title Sienna - is alive!
 cd /d D:\sienna-agent
 python sienna.py
 pause
