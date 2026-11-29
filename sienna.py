@@ -10,6 +10,7 @@ import random
 import shutil
 import urllib.parse
 import ctypes
+import getpass
 import inspect
 import hashlib
 import requests
@@ -1100,15 +1101,18 @@ def buka_editor_vim(nama_file: str, konten_awal: str = "") -> str:
 
 # ================= AESTHETIC TERMINAL INTERFACE & EASTER EGGS =================
 
+SYSTEM_USER = getpass.getuser() or os.environ.get("USERNAME") or os.environ.get("USER") or "operator"
+
+
 class TerminalTheme:
     def __init__(self):
         self.name = "default"
-        self.border_color = "#7928ca"
-        self.accent_color = "#00f0ff"
-        self.highlight_color = "#ff007f"
-        self.status_color = "#39ff14"
-        self.prompt_user = "[bold #ff007f]Operator ❯ [/bold #ff007f]"
-        self.prompt_sienna = "[bold #00f0ff]SIENNA[/bold #00f0ff] [dim]• NetSec & Reversing Specialist[/dim]"
+        self.border_color = "#334155"
+        self.accent_color = "#38bdf8"
+        self.highlight_color = "#f59e0b"
+        self.status_color = "#00d787"
+        self.prompt_user = f"[bold #00d787]{SYSTEM_USER}[/bold #00d787][dim]@[/dim][bold #38bdf8]sienna[/bold #38bdf8][dim]>[/dim] "
+        self.prompt_sienna = "[bold #38bdf8]sienna[/bold #38bdf8] [dim]:: netsec-re-console[/dim]"
 
     def apply_gta3(self):
         self.name = "gta3"
@@ -1285,16 +1289,13 @@ class CyberTerminal:
             return f"Error terminal: {e}"
 
     def interactive_shell(self):
-        console.print(Panel(
-            "[bold #00f0ff]CYBER PROJECT TERMINAL[/bold #00f0ff] aktif.\n"
-            "• Jalankan perintah OS/Python/Git/NetSec langsung di workspace.\n"
-            "• Ketik [cyan]vim <file>[/cyan] untuk membuka editor Vim, atau [yellow]exit[/yellow] / [yellow]back[/yellow] untuk kembali ke Sienna.",
-            border_style=terminal_theme.border_color,
-            box=box.ROUNDED
-        ))
+        console.print(
+            "[dim]--[ CYBERSHELL WORKSPACE ]--[/dim]\n"
+            f"[dim]cwd:[/dim] [white]{self.cwd}[/white]  [dim]|  type[/dim] [cyan]vim <file>[/cyan] [dim]to edit,[/dim] [yellow]exit[/yellow] [dim]to return[/dim]\n"
+        )
         while True:
             try:
-                cmd = console.input(f"[bold #39ff14][CyberShell: {self.cwd}] ❯ [/bold #39ff14]").strip()
+                cmd = console.input(f"[bold #00d787]cybershell[/bold #00d787]:[bold #38bdf8]{self.cwd}[/bold #38bdf8]> ").strip()
                 if not cmd:
                     continue
                 if cmd.lower() in ["exit", "back", "quit", "q"]:
@@ -1555,56 +1556,75 @@ SIENNA_CYBER_ASCII = r"""
  [bold #00f0ff]███████╗[/bold #00f0ff][bold #7928ca]██║█████╗  ██╔██╗ ██║██╔██╗ ██║███████║[/bold #7928ca]
  [bold #00f0ff]╚════██║[/bold #00f0ff][bold #7928ca]██║██╔══╝  ██║╚██╗██║██║╚██╗██║██╔══██║[/bold #7928ca]
  [bold #00f0ff]███████║[/bold #00f0ff][bold #7928ca]██║███████╗██║ ╚████║██║ ╚████║██║  ██║[/bold #7928ca]
- [bold #00f0ff]╚══════╝[/bold #00f0ff][bold #7928ca]╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚═╝  ╚═╝[/bold #7928ca]
-"""
+ [bold #00f0ff]╚══════╝[/bold #00f0ff][bold #7928ca]╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚═╝  ╚═╝[/bold #7928ca]"""
+
+
+def play_boot_sequence(checkpoint_id: int):
+    console.clear()
+    ollama_ok = bool(device_profile.installed_models)
+    gpu_label = f"{device_profile.gpu_name} ({device_profile.vram_gb}GB)" if device_profile.gpu_name else "CPU-Only"
+
+    boot_steps = [
+        ("OK", "#00d787", f"Initializing SIENNA-SEC Runtime v3.1 ({device_profile.os_info})"),
+        ("OK", "#00d787", f"Hardware probe: {device_profile.cpu_cores}C / {device_profile.ram_gb}GB RAM / {gpu_label} -> {device_profile.tier}"),
+        ("OK", "#00d787", f"Mounting workspace: {cyber_terminal.cwd}"),
+        ("OK", "#00d787", f"Loading modules: {len(sienna.registry.tools)} tools (RE, Static Binary, NetSec, Algo, Charting)"),
+        ("OK", "#00d787", "Attaching CyberShell & Modal Vim subsystem"),
+        ("OK", "#00d787", f"Session store synced -> checkpoint #{checkpoint_id}"),
+        (
+            "OK" if ollama_ok else "WARN",
+            "#00d787" if ollama_ok else "#f59e0b",
+            f"Inference link 127.0.0.1:11434 -> {device_profile.selected_model} (ctx={device_profile.num_ctx})"
+            if ollama_ok else
+            f"Inference link 127.0.0.1:11434 unreachable (fallback={device_profile.selected_model})"
+        ),
+    ]
+
+    for tag, color, msg in boot_steps:
+        console.print(f"[dim][[/dim][bold {color}]{tag:^6}[/bold {color}][dim]][/dim] [white]{msg}[/white]")
+        time.sleep(0.06)
+    console.print()
+
 
 def print_sienna_banner():
-    banner_content = Text.from_markup(
-        f"{SIENNA_CYBER_ASCII}\n"
-        "[bold white]  S I E N N A  [/bold white][bold #ff007f]•[/bold #ff007f] [bold #00f0ff]NETSEC RESEARCH & REVERSE ENGINEERING LAB[/bold #00f0ff]\n"
-        "[dim white]  1930s Bob Goth Aesthetic • Real-time Internet Algorithm Deconstruction[/dim white]\n"
-        "[dim cyan]  « Systems primed. Binary disassembler, telemetry & data chart visualizer ready. »[/dim cyan]"
+    console.print(SIENNA_CYBER_ASCII)
+    console.print(
+        "  [bold white]SIENNA[/bold white] [dim]//[/dim] [bold #38bdf8]NETSEC, REVERSE ENGINEERING & TELEMETRY CONSOLE[/bold #38bdf8] [dim]v3.1[/dim]\n"
+        f"  [dim]engine: {device_profile.selected_model}  |  profile: {device_profile.tier}  |  ctx: {device_profile.num_ctx}  |  modules: {len(sienna.registry.tools)}[/dim]"
     )
+    console.print("[#334155]" + "─" * 78 + "[/#334155]")
 
-    console.print(Panel(
-        banner_content,
-        border_style=terminal_theme.border_color,
-        box=box.DOUBLE,
-        subtitle=f"[bold #39ff14]◈ KERNEL v3.0 • {device_profile.selected_model.upper()} ({device_profile.tier} TIER) ◈[/bold #39ff14]",
-        subtitle_align="right"
-    ))
+    menu_table = Table(box=None, show_header=False, padding=(0, 2))
+    menu_table.add_column("Cmd", style="bold #00d787", width=18)
+    menu_table.add_column("Desc", style="dim white")
 
-    menu_table = Table(box=box.SIMPLE, show_header=False, padding=(0, 2))
-    menu_table.add_column("Command", style="bold #00f0ff")
-    menu_table.add_column("Description", style="dim white")
+    menu_table.add_row("/status", "Diagnostic telemetry & active analysis mode")
+    menu_table.add_row("/hardware", "Detected CPU/RAM/GPU & adaptive tuning profile")
+    menu_table.add_row("/model <name>", "Switch active Ollama model")
+    menu_table.add_row("/terminal [cmd]", "Open interactive CyberShell or run single command")
+    menu_table.add_row("/vim <file>", "Open modal Vim editor (native or built-in MiniVim)")
+    menu_table.add_row("/grafik", "Data visualization & charting usage guide")
+    menu_table.add_row("/instagram", "View research feed & session checkpoints (@sienna.hex)")
+    menu_table.add_row("/resume <id>", "Restore memory context from checkpoint ID")
+    menu_table.add_row("/bookmark [topic]", "Save current session snapshot to checkpoint feed")
+    menu_table.add_row("/reset", "Clear active conversation buffer")
+    menu_table.add_row("exit", "Terminate console session")
 
-    menu_table.add_row("/status", "Tampilkan kartu diagnostik kognitif & fokus keamanan siber Sienna")
-    menu_table.add_row("/hardware", "Lihat deteksi spek device (CPU/RAM/GPU) & profil AI adaptif")
-    menu_table.add_row("/model <nama>", "Ganti model Ollama aktif secara manual")
-    menu_table.add_row("/terminal [cmd]", "Buka Cyber Project Terminal interaktif (atau jalankan cmd langsung)")
-    menu_table.add_row("/vim <file>", "Buka editor modal Vim (native vim/nvim atau built-in MiniVim)")
-    menu_table.add_row("/grafik", "Panduan meminta pembuatan grafik visualisasi data (bar, line, pie)")
-    menu_table.add_row("/instagram", "Periksa feed riset & daftar checkpoint bookmark @sienna.hex")
-    menu_table.add_row("/resume <id>", "Load & lanjutkan kembali projek/chat dari nomor checkpoint")
-    menu_table.add_row("/bookmark", "Simpan progres projek & snapshot chat saat ini ke feed")
-    menu_table.add_row("/reset", "Bersihkan buffer percakapan memori register")
-    menu_table.add_row("exit", "Terminasi sesi konsol")
-
-    console.print(Panel(menu_table, title="[bold #ff007f]COMMAND PALETTE[/bold #ff007f]", border_style=terminal_theme.border_color, box=box.ROUNDED))
-    console.print()
+    console.print(menu_table)
+    console.print("[#334155]" + "─" * 78 + "[/#334155]\n")
 
 
 if __name__ == "__main__":
     init_post = instagram.auto_session_bookmark()
+    play_boot_sequence(init_post["id"])
     print_sienna_banner()
-    console.print(f"[dim cyan]⚡ [Auto-Bookmark] Sesi ini otomatis dicatat sebagai Checkpoint #{init_post['id']} di @sienna.hex[/dim cyan]\n")
 
     while True:
         try:
             user_input = console.input(terminal_theme.prompt_user).strip()
-            
+
             if user_input.lower() in ["keluar", "exit", "quit"]:
-                console.print("\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [white]Sesi terminasi. Jangan biarkan port terbuka di jaringan publik tanpa firewall. Stay sharp 🖤[/white]\n")
+                console.print("\n[bold #38bdf8]sienna[/bold #38bdf8] [dim]:: session terminated. stay sharp.[/dim]\n")
                 break
             if not user_input:
                 continue
@@ -1700,18 +1720,13 @@ if __name__ == "__main__":
                 continue
 
             # Menjalankan agent
-            with console.status("[bold #00f0ff]Sienna sedang menganalisis biner & telemetri...[/bold #00f0ff]", spinner="dots12"):
+            with console.status("[bold #00d787][*][/bold #00d787] [dim]processing telemetry & inference...[/dim]", spinner="line"):
                 response = sienna.run(user_input)
 
             console.print()
-            console.print(Panel(
-                Markdown(response),
-                title=terminal_theme.prompt_sienna,
-                border_style=terminal_theme.border_color,
-                box=box.ROUNDED,
-                padding=(1, 2)
-            ))
-            console.print()
+            console.print(f"[#334155]--[ [/#334155]{terminal_theme.prompt_sienna}[#334155] ]--[/#334155]")
+            console.print(Markdown(response))
+            console.print("[#334155]" + "─" * 78 + "[/#334155]\n")
 
         except KeyboardInterrupt:
             console.print("\n\n[bold #00f0ff]Sienna ❯[/bold #00f0ff] [yellow]Interrupt diterima (SIGINT). Sesi dihentikan.[/yellow]\n")
