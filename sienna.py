@@ -7,6 +7,7 @@ import base64
 import codecs
 import platform
 import random
+import shutil
 import urllib.parse
 import ctypes
 import inspect
@@ -111,18 +112,20 @@ class DeviceProfiler:
         return []
 
     def _compute_profile(self):
-        if self.vram_gb >= 12.0 or self.ram_gb >= 24.0:
+        if self.vram_gb >= 12.0 or (self.vram_gb >= 8.0 and self.ram_gb >= 24.0):
             return (
                 "HIGH", 16384, 16, 8,
                 ["qwen3:14b", "qwen2.5-coder:14b", "qwen2.5:14b", "deepseek-r1:14b", "qwen3:8b", "qwen2.5:7b"]
             )
-        if self.vram_gb >= 6.0 or self.ram_gb >= 12.0:
+        if self.vram_gb >= 6.0 or (self.ram_gb >= 16.0 and self.cpu_cores >= 8):
             return (
-                "MEDIUM", 8192, 12, 6,
+                "MEDIUM", 6144, 12, 6,
                 ["qwen3:8b", "qwen2.5-coder:7b", "qwen2.5:7b", "llama3.1:8b", "deepseek-r1:8b"]
             )
+        ctx = 3072 if (self.vram_gb == 0.0 and self.cpu_cores <= 4) else 4096
+        tier_name = "CPU-OPT" if self.vram_gb == 0.0 else "LOW"
         return (
-            "LOW", 4096, 8, 5,
+            tier_name, ctx, 8, 5,
             ["qwen2.5:7b", "qwen2.5-coder:7b", "qwen3:4b", "qwen2.5:3b", "llama3.2:3b"]
         )
 
@@ -515,6 +518,22 @@ class SiennaAgent:
             recent = self.messages[cutoff:]
             self.messages = [system_msg] + recent
 
+    def _select_tools(self, user_prompt: str) -> List[Dict[str, Any]]:
+        """Memilih tool yang relevan agar prompt evaluation di CPU/GPU ringan jauh lebih cepat."""
+        text = user_prompt.lower()
+        # Jika hanya sapaan atau obrolan singkat tanpa indikasi butuh tool, jangan kirim 14 schema tool
+        tool_triggers = [
+            "cari", "search", "berita", "cve", "intel", "exploit", "web", "http", "url", "baca",
+            "grafik", "chart", "diagram", "plot", "visual", "file", "audit", "biner", "binary",
+            "exe", "elf", "hash", "sha", "md5", "asm", "assembly", "opcode", "decode", "dekode",
+            "base64", "hex", "rot13", "algoritma", "tiktok", "instagram", "youtube", "spotify",
+            "lagu", "musik", "trailer", "bookmark", "simpan", "checkpoint",
+            "terminal", "shell", "cmd", "jalankan", "run", "vim", "editor", "edit"
+        ]
+        if len(text.split()) <= 10 and not any(k in text for k in tool_triggers):
+            return []
+        return self.registry.schemas
+
     def run(self, user_prompt: str) -> str:
         self.intel_state.update(user_prompt)
 
@@ -534,41 +553,63 @@ class SiennaAgent:
 
         self.messages.append({"role": "user", "content": user_prompt})
         self._truncate_history()
+        active_tools = self._select_tools(user_prompt)
 
         for step in range(self.max_iterations):
             payload = {
                 "model": self.model_name,
                 "messages": self.messages,
-                "tools": self.registry.schemas,
-                "stream": False,
+                "stream": True,
                 "keep_alive": "10m",
                 "options": {
                     "temperature": 0.4,
                     "repeat_penalty": 1.08,
                     "repeat_last_n": 64,
                     "top_p": 0.9,
+                    "num_predict": 1024,
                     "num_thread": self.num_thread,
                     "num_ctx": self.num_ctx
                 }
             }
+            if active_tools:
+                payload["tools"] = active_tools
 
             try:
-                res = requests.post(self.ollama_url, json=payload, timeout=180)
+                res = requests.post(self.ollama_url, json=payload, stream=True, timeout=(10, 300))
                 if res.status_code != 200:
                     return f"Error HTTP {res.status_code} dari Ollama: {res.text}"
-                response = res.json()
+
+                full_content = []
+                tool_calls: List[Dict[str, Any]] = []
+                for raw_line in res.iter_lines(decode_unicode=True):
+                    if not raw_line:
+                        continue
+                    chunk = json.loads(raw_line)
+                    if "error" in chunk:
+                        return f"[Sienna System]: Model '{self.model_name}' mengalami error di daemon Ollama: {chunk['error']}."
+                    msg_chunk = chunk.get("message", {})
+                    if msg_chunk.get("content"):
+                        full_content.append(msg_chunk["content"])
+                    if msg_chunk.get("tool_calls"):
+                        tool_calls.extend(msg_chunk["tool_calls"])
+                    if chunk.get("done"):
+                        break
+
+                message = {
+                    "role": "assistant",
+                    "content": "".join(full_content)
+                }
+                if tool_calls:
+                    message["tool_calls"] = tool_calls
             except requests.exceptions.ConnectionError:
                 return "Koneksi ke daemon Ollama terputus. Pastikan service Ollama berjalan di background."
+            except requests.exceptions.ReadTimeout:
+                return "Ollama terlalu lama merespons (Read Timeout). Coba gunakan model yang lebih ringan dengan '/model qwen2.5:3b' atau kurangi panjang prompt."
             except Exception as e:
                 return f"Gagal menghubungi Ollama: {str(e)}"
 
-            if "error" in response:
-                return f"[Sienna System]: Model '{self.model_name}' mengalami error di daemon Ollama: {response['error']}."
-
-            message = response.get("message", {})
             self.messages.append(message)
 
-            tool_calls = message.get("tool_calls")
             if not tool_calls:
                 return message.get("content", "").strip()
 
@@ -1046,6 +1087,17 @@ def baca_halaman_web(url: str) -> str:
         return f"Gagal mengambil konten URL: {e}"
 
 
+@sienna.registry.register(description="Menjalankan perintah terminal/shell diagnostik untuk project cybersecurity atau audit lokal (misalnya ipconfig, netstat, python, git, dir) dengan pengamanan perintah destruktif.")
+def jalankan_perintah_terminal(perintah: str, working_dir: str = "") -> str:
+    return cyber_terminal.run_once(perintah, cwd_override=working_dir)
+
+
+@sienna.registry.register(description="Membuka file di editor Vim (native vim/nvim atau built-in MiniVimEditor) agar user dapat mengedit kode/skrip project secara langsung.")
+def buka_editor_vim(nama_file: str, konten_awal: str = "") -> str:
+    full_path = os.path.abspath(os.path.join(cyber_terminal.cwd, nama_file))
+    return launch_vim(full_path, initial_content=konten_awal)
+
+
 # ================= AESTHETIC TERMINAL INTERFACE & EASTER EGGS =================
 
 class TerminalTheme:
@@ -1184,6 +1236,319 @@ def handle_easter_eggs(raw_input: str) -> bool:
     return False
 
 
+class CyberTerminal:
+    """Terminal workspace tambahan untuk mengerjakan project cybersecurity & audit lokal."""
+
+    BLOCKED_PATTERNS = [
+        "rm -rf /", "rm -rf /*", "mkfs", "format ", "shutdown", "reboot",
+        "del /s /q c:\\", "rd /s /q c:\\", ":(){ :|:& };:"
+    ]
+
+    def __init__(self, start_dir: str = None):
+        self.cwd = start_dir or os.getcwd()
+
+    def _is_blocked(self, cmd: str) -> bool:
+        low = cmd.lower().strip()
+        return any(p in low for p in self.BLOCKED_PATTERNS)
+
+    def run_once(self, cmd: str, cwd_override: str = "") -> str:
+        cmd = cmd.strip()
+        if not cmd:
+            return ""
+        if self._is_blocked(cmd):
+            return "[BLOCKED] Perintah destruktif diblokir demi keamanan sistem."
+
+        target_dir = cwd_override.strip() or self.cwd
+        if not os.path.isdir(target_dir):
+            target_dir = self.cwd
+
+        if cmd.lower().startswith("cd "):
+            new_path = cmd[3:].strip().strip('"').strip("'")
+            resolved = os.path.abspath(os.path.join(target_dir, new_path))
+            if os.path.isdir(resolved):
+                self.cwd = resolved
+                return f"[cwd] {self.cwd}"
+            return f"Error: Direktori '{resolved}' tidak ditemukan."
+
+        try:
+            res = subprocess.run(
+                cmd, shell=True, cwd=target_dir,
+                capture_output=True, text=True, timeout=20,
+                encoding="utf-8", errors="replace"
+            )
+            out = (res.stdout or "") + (("\n[stderr]\n" + res.stderr) if res.stderr else "")
+            out = out.strip() or f"(Perintah selesai dengan exit code {res.returncode})"
+            return out[:3000]
+        except subprocess.TimeoutExpired:
+            return "Error: Eksekusi perintah melebihi batas waktu 20 detik."
+        except Exception as e:
+            return f"Error terminal: {e}"
+
+    def interactive_shell(self):
+        console.print(Panel(
+            "[bold #00f0ff]CYBER PROJECT TERMINAL[/bold #00f0ff] aktif.\n"
+            "• Jalankan perintah OS/Python/Git/NetSec langsung di workspace.\n"
+            "• Ketik [cyan]vim <file>[/cyan] untuk membuka editor Vim, atau [yellow]exit[/yellow] / [yellow]back[/yellow] untuk kembali ke Sienna.",
+            border_style=terminal_theme.border_color,
+            box=box.ROUNDED
+        ))
+        while True:
+            try:
+                cmd = console.input(f"[bold #39ff14][CyberShell: {self.cwd}] ❯ [/bold #39ff14]").strip()
+                if not cmd:
+                    continue
+                if cmd.lower() in ["exit", "back", "quit", "q"]:
+                    console.print("[dim cyan]Kembali ke sesi chat Sienna.[/dim cyan]\n")
+                    break
+                if cmd.lower() in ["cls", "clear"]:
+                    console.clear()
+                    continue
+                if cmd.lower().startswith("vim "):
+                    target_file = cmd[4:].strip().strip('"')
+                    if target_file:
+                        full_path = os.path.abspath(os.path.join(self.cwd, target_file))
+                        msg = launch_vim(full_path)
+                        console.print(f"[dim cyan]{msg}[/dim cyan]")
+                    continue
+
+                output = self.run_once(cmd)
+                if output:
+                    console.print(output)
+            except KeyboardInterrupt:
+                console.print("\n[yellow]Keluar dari CyberShell.[/yellow]\n")
+                break
+
+
+class MiniVimEditor:
+    """Built-in Pure-Python Modal Vim Editor jika binary vim/nvim tidak terpasang di sistem."""
+
+    def __init__(self, filepath: str, initial_content: str = ""):
+        self.filepath = filepath
+        self.dirty = False
+        self.mode = "NORMAL"
+        self.status_msg = f'"{os.path.basename(filepath)}"'
+        self.cmd_buf = ""
+        self.pending_d = False
+        self.pending_g = False
+
+        if os.path.exists(filepath):
+            with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+                raw = f.read()
+            self.lines = raw.splitlines() or [""]
+        else:
+            self.lines = initial_content.splitlines() if initial_content else [""]
+            if initial_content:
+                self.dirty = True
+            self.status_msg += " [New File]"
+
+        self.row = 0
+        self.col = 0
+
+    def _clamp_cursor(self):
+        self.row = max(0, min(self.row, len(self.lines) - 1))
+        line_len = len(self.lines[self.row])
+        max_col = line_len if self.mode == "INSERT" else max(0, line_len - 1)
+        self.col = max(0, min(self.col, max_col))
+
+    def _save(self):
+        parent = os.path.dirname(os.path.abspath(self.filepath))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(self.filepath, "w", encoding="utf-8") as f:
+            f.write("\n".join(self.lines) + "\n")
+        self.dirty = False
+        self.status_msg = f'"{os.path.basename(self.filepath)}" {len(self.lines)}L written'
+
+    def _render(self):
+        console.clear()
+        term_h = max(14, console.size.height - 5)
+        start = max(0, self.row - term_h // 2)
+        end = min(len(self.lines), start + term_h)
+
+        header = f"[bold #00f0ff]SIENNA VIM[/bold #00f0ff] • [white]{self.filepath}[/white] {'[bold #ff007f][+][/bold #ff007f]' if self.dirty else ''}"
+        console.print(header)
+        console.print("[dim]" + "─" * min(80, console.size.width) + "[/dim]")
+
+        for idx in range(start, end):
+            line = self.lines[idx]
+            ln_str = f"[dim #7928ca]{idx + 1:>4}[/dim #7928ca] "
+            if idx == self.row:
+                c = min(self.col, len(line))
+                before = line[:c].replace("[", "\\[")
+                cur_ch = (line[c] if c < len(line) else " ").replace("[", "\\[")
+                after = line[c + 1:].replace("[", "\\[")
+                console.print(f"{ln_str}{before}[reverse bold #39ff14]{cur_ch}[/reverse bold #39ff14]{after}")
+            else:
+                console.print(f"{ln_str}{line.replace('[', '\\[')}")
+
+        for _ in range(max(0, term_h - (end - start))):
+            console.print("[dim #7928ca]   ~[/dim #7928ca]")
+
+        if self.mode == "COMMAND":
+            bar = f"[bold #ff007f]:{self.cmd_buf}[/bold #ff007f]"
+        else:
+            mode_color = "#39ff14" if self.mode == "INSERT" else "#00f0ff"
+            bar = f"[bold {mode_color}]-- {self.mode} --[/bold {mode_color}]  [dim]{self.status_msg}[/dim]  [dim white]Ln {self.row + 1}, Col {self.col + 1}[/dim white]"
+        console.print("[dim]" + "─" * min(80, console.size.width) + "[/dim]")
+        console.print(bar)
+        console.print("[dim]Normal: i/a/o=Insert | h/j/k/l=Move | dd=DelLine | :w=Save | :q=Quit | :wq=Save&Quit[/dim]")
+
+    def run(self) -> str:
+        try:
+            import msvcrt
+        except ImportError:
+            return "MiniVimEditor memerlukan terminal interaktif Windows (msvcrt) atau install vim/nvim."
+
+        while True:
+            self._clamp_cursor()
+            self._render()
+            ch = msvcrt.getwch()
+
+            # Handle special arrow keys on Windows
+            if ch in ("\x00", "\xe0"):
+                ext = msvcrt.getwch()
+                if ext == "H": self.row -= 1
+                elif ext == "P": self.row += 1
+                elif ext == "K": self.col -= 1
+                elif ext == "M": self.col += 1
+                continue
+
+            if self.mode == "COMMAND":
+                if ch == "\x1b":  # Esc
+                    self.mode = "NORMAL"
+                    self.cmd_buf = ""
+                elif ch in ("\r", "\n"):
+                    cmd = self.cmd_buf.strip()
+                    self.cmd_buf = ""
+                    self.mode = "NORMAL"
+                    if cmd == "w":
+                        self._save()
+                    elif cmd == "q":
+                        if self.dirty:
+                            self.status_msg = "E37: No write since last change (add ! to override)"
+                        else:
+                            console.clear()
+                            return f"Selesai mengedit {self.filepath}."
+                    elif cmd == "q!":
+                        console.clear()
+                        return f"Keluar dari {self.filepath} tanpa menyimpan."
+                    elif cmd in ("wq", "x"):
+                        self._save()
+                        console.clear()
+                        return f"Disimpan dan keluar dari {self.filepath}."
+                    elif cmd.isdigit():
+                        self.row = int(cmd) - 1
+                    else:
+                        self.status_msg = f"E492: Not an editor command: {cmd}"
+                elif ch == "\x08":  # Backspace
+                    self.cmd_buf = self.cmd_buf[:-1]
+                else:
+                    self.cmd_buf += ch
+                continue
+
+            if self.mode == "INSERT":
+                if ch == "\x1b":  # Esc
+                    self.mode = "NORMAL"
+                    self.col = max(0, self.col - 1)
+                elif ch in ("\r", "\n"):
+                    cur = self.lines[self.row]
+                    self.lines[self.row] = cur[:self.col]
+                    self.lines.insert(self.row + 1, cur[self.col:])
+                    self.row += 1
+                    self.col = 0
+                    self.dirty = True
+                elif ch == "\x08":  # Backspace
+                    if self.col > 0:
+                        cur = self.lines[self.row]
+                        self.lines[self.row] = cur[:self.col - 1] + cur[self.col:]
+                        self.col -= 1
+                        self.dirty = True
+                    elif self.row > 0:
+                        prev_len = len(self.lines[self.row - 1])
+                        self.lines[self.row - 1] += self.lines.pop(self.row)
+                        self.row -= 1
+                        self.col = prev_len
+                        self.dirty = True
+                elif ch == "\t":
+                    cur = self.lines[self.row]
+                    self.lines[self.row] = cur[:self.col] + "    " + cur[self.col:]
+                    self.col += 4
+                    self.dirty = True
+                elif ch.isprintable():
+                    cur = self.lines[self.row]
+                    self.lines[self.row] = cur[:self.col] + ch + cur[self.col:]
+                    self.col += 1
+                    self.dirty = True
+                continue
+
+            # NORMAL mode
+            if ch != "d": self.pending_d = False
+            if ch != "g": self.pending_g = False
+
+            if ch == "h": self.col -= 1
+            elif ch == "j": self.row += 1
+            elif ch == "k": self.row -= 1
+            elif ch == "l": self.col += 1
+            elif ch == "0": self.col = 0
+            elif ch == "$": self.col = len(self.lines[self.row])
+            elif ch == "G": self.row = len(self.lines) - 1
+            elif ch == "g":
+                if self.pending_g:
+                    self.row = 0
+                    self.pending_g = False
+                else:
+                    self.pending_g = True
+            elif ch == "i":
+                self.mode = "INSERT"
+            elif ch == "a":
+                self.mode = "INSERT"
+                if self.lines[self.row]:
+                    self.col += 1
+            elif ch == "o":
+                self.lines.insert(self.row + 1, "")
+                self.row += 1
+                self.col = 0
+                self.mode = "INSERT"
+                self.dirty = True
+            elif ch == "x":
+                cur = self.lines[self.row]
+                if cur and self.col < len(cur):
+                    self.lines[self.row] = cur[:self.col] + cur[self.col + 1:]
+                    self.dirty = True
+            elif ch == "d":
+                if self.pending_d:
+                    if len(self.lines) > 1:
+                        self.lines.pop(self.row)
+                    else:
+                        self.lines[0] = ""
+                    self.dirty = True
+                    self.pending_d = False
+                else:
+                    self.pending_d = True
+            elif ch == ":":
+                self.mode = "COMMAND"
+                self.cmd_buf = ""
+
+
+def launch_vim(filepath: str, initial_content: str = "") -> str:
+    """Membuka file dengan vim/nvim native jika tersedia, atau fallback ke MiniVimEditor."""
+    vim_bin = shutil.which("nvim") or shutil.which("vim")
+    if vim_bin:
+        if initial_content and not os.path.exists(filepath):
+            parent = os.path.dirname(os.path.abspath(filepath))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(initial_content)
+        subprocess.run([vim_bin, filepath])
+        return f"Selesai mengedit '{filepath}' dengan {os.path.basename(vim_bin)}."
+    editor = MiniVimEditor(filepath, initial_content=initial_content)
+    return editor.run()
+
+
+cyber_terminal = CyberTerminal()
+
+
 SIENNA_CYBER_ASCII = r"""
  [bold #00f0ff]███████╗[/bold #00f0ff][bold #7928ca]██╗███████╗███╗   ██╗███╗   ██╗ █████╗ [/bold #7928ca]
  [bold #00f0ff]██╔════╝[/bold #00f0ff][bold #7928ca]██║██╔════╝████╗  ██║████╗  ██║██╔══██╗[/bold #7928ca]
@@ -1216,6 +1581,8 @@ def print_sienna_banner():
     menu_table.add_row("/status", "Tampilkan kartu diagnostik kognitif & fokus keamanan siber Sienna")
     menu_table.add_row("/hardware", "Lihat deteksi spek device (CPU/RAM/GPU) & profil AI adaptif")
     menu_table.add_row("/model <nama>", "Ganti model Ollama aktif secara manual")
+    menu_table.add_row("/terminal [cmd]", "Buka Cyber Project Terminal interaktif (atau jalankan cmd langsung)")
+    menu_table.add_row("/vim <file>", "Buka editor modal Vim (native vim/nvim atau built-in MiniVim)")
     menu_table.add_row("/grafik", "Panduan meminta pembuatan grafik visualisasi data (bar, line, pie)")
     menu_table.add_row("/instagram", "Periksa feed riset & daftar checkpoint bookmark @sienna.hex")
     menu_table.add_row("/resume <id>", "Load & lanjutkan kembali projek/chat dari nomor checkpoint")
@@ -1263,6 +1630,26 @@ if __name__ == "__main__":
                 else:
                     avail = ", ".join(device_profile.installed_models) if device_profile.installed_models else "Tidak terdeteksi (Ollama offline)"
                     console.print(f"\n[bold #00f0ff]Model aktif:[/bold #00f0ff] {sienna.model_name}\n[dim]Tersedia di Ollama: {avail}[/dim]\nGunakan: [cyan]/model <nama_model>[/cyan]\n")
+                continue
+
+            if user_input.lower().startswith(("/terminal", "/term", "/shell", "/cmd")):
+                parts = user_input.split(" ", 1)
+                if len(parts) > 1 and parts[1].strip():
+                    out = cyber_terminal.run_once(parts[1].strip())
+                    console.print(Panel(out, title=f"[bold #39ff14]◈ CYBERSHELL: {cyber_terminal.cwd} ◈[/bold #39ff14]", border_style="#00f0ff", box=box.ROUNDED))
+                else:
+                    cyber_terminal.interactive_shell()
+                continue
+
+            if user_input.lower().startswith("/vim"):
+                parts = user_input.split(" ", 1)
+                if len(parts) > 1 and parts[1].strip():
+                    target = parts[1].strip().strip('"')
+                    full_path = os.path.abspath(os.path.join(cyber_terminal.cwd, target))
+                    msg = launch_vim(full_path)
+                    console.print(f"\n[bold #39ff14]✓[/bold #39ff14] [dim cyan]{msg}[/dim cyan]\n")
+                else:
+                    console.print("[yellow]Gunakan: /vim <nama_file> (contoh: /vim audit.py)[/yellow]")
                 continue
 
             if user_input.lower() in ["/grafik", "grafik", "chart"]:
