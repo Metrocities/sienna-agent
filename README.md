@@ -32,7 +32,7 @@
 
 ## Overview
 
-**Sienna** adalah AI Agent terminal open-source untuk **cybersecurity, reverse engineering, analisis algoritma internet real-time, dan data telemetry**. Berjalan sepenuhnya secara **lokal** menggunakan [Ollama](https://ollama.com/) — tanpa cloud, tanpa subscription, tanpa biaya API.
+**Sienna** adalah AI Agent terminal open-source untuk **cybersecurity, reverse engineering, analisis algoritma internet real-time, dan data telemetry**. Berjalan sepenuhnya secara **lokal** menggunakan [Ollama](https://ollama.com/) tanpa cloud, tanpa subscription, tanpa biaya API.
 
 Sienna dirancang sebagai *operator console* profesional: tampilan minimal ala security tool, booting sequence bertahap, adaptive profiling terhadap spesifikasi hardware, serta 16 built-in tools yang bisa dipanggil agent secara otonom berdasarkan konteks percakapan.
 
