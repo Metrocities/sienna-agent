@@ -1,6 +1,11 @@
 import json
 import os
+import re
+import math
 import time
+import base64
+import codecs
+import platform
 import random
 import urllib.parse
 import ctypes
@@ -32,6 +37,134 @@ except Exception:
     pass
 
 SAFE_CPU_THREADS = max(1, (os.cpu_count() or 4) - 1)
+
+
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_ulong),
+        ("dwMemoryLoad", ctypes.c_ulong),
+        ("ullTotalPhys", ctypes.c_ulonglong),
+        ("ullAvailPhys", ctypes.c_ulonglong),
+        ("ullTotalPageFile", ctypes.c_ulonglong),
+        ("ullAvailPageFile", ctypes.c_ulonglong),
+        ("ullTotalVirtual", ctypes.c_ulonglong),
+        ("ullAvailVirtual", ctypes.c_ulonglong),
+        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+    ]
+
+
+class DeviceProfiler:
+    """Mendeteksi spesifikasi perangkat dan memilih konfigurasi AI + model Ollama optimal."""
+
+    def __init__(self, ollama_base_url: str = "http://127.0.0.1:11434"):
+        self.ollama_base_url = ollama_base_url.rstrip("/")
+        self.os_info = f"{platform.system()} {platform.release()} ({platform.machine()})"
+        self.cpu_cores = os.cpu_count() or 4
+        self.num_thread = max(1, self.cpu_cores - 1) if self.cpu_cores > 2 else self.cpu_cores
+        self.ram_gb = self._detect_ram_gb()
+        self.gpu_name, self.vram_gb = self._detect_gpu()
+        self.installed_models = self._fetch_ollama_models()
+        self.tier, self.num_ctx, self.max_history_turns, self.max_iterations, preferred = self._compute_profile()
+        self.selected_model = self._pick_best_model(preferred)
+
+    def _detect_ram_gb(self) -> float:
+        try:
+            if platform.system().lower() == "windows":
+                stat = _MEMORYSTATUSEX()
+                stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+                if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                    return round(stat.ullTotalPhys / (1024 ** 3), 1)
+            elif os.path.exists("/proc/meminfo"):
+                with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                    for line in f:
+                        if line.startswith("MemTotal:"):
+                            kb = int(line.split()[1])
+                            return round(kb / (1024 ** 2), 1)
+        except Exception:
+            pass
+        return 8.0
+
+    def _detect_gpu(self):
+        try:
+            res = subprocess.run(
+                ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=2,
+                creationflags=0x08000000 if platform.system().lower() == "windows" else 0
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                first_line = res.stdout.strip().splitlines()[0]
+                parts = [p.strip() for p in first_line.split(",")]
+                if len(parts) >= 2:
+                    return parts[0], round(float(parts[1]) / 1024.0, 1)
+        except Exception:
+            pass
+        return None, 0.0
+
+    def _fetch_ollama_models(self) -> List[str]:
+        try:
+            res = requests.get(f"{self.ollama_base_url}/api/tags", timeout=2)
+            if res.status_code == 200:
+                models = res.json().get("models", [])
+                return [m.get("name", "") for m in models if m.get("name")]
+        except Exception:
+            pass
+        return []
+
+    def _compute_profile(self):
+        if self.vram_gb >= 12.0 or self.ram_gb >= 24.0:
+            return (
+                "HIGH", 16384, 16, 8,
+                ["qwen3:14b", "qwen2.5-coder:14b", "qwen2.5:14b", "deepseek-r1:14b", "qwen3:8b", "qwen2.5:7b"]
+            )
+        if self.vram_gb >= 6.0 or self.ram_gb >= 12.0:
+            return (
+                "MEDIUM", 8192, 12, 6,
+                ["qwen3:8b", "qwen2.5-coder:7b", "qwen2.5:7b", "llama3.1:8b", "deepseek-r1:8b"]
+            )
+        return (
+            "LOW", 4096, 8, 5,
+            ["qwen2.5:7b", "qwen2.5-coder:7b", "qwen3:4b", "qwen2.5:3b", "llama3.2:3b"]
+        )
+
+    def _pick_best_model(self, preferred: List[str]) -> str:
+        if not self.installed_models:
+            return "qwen2.5:7b"
+        installed_lower = {m.lower(): m for m in self.installed_models}
+        for candidate in preferred:
+            if candidate.lower() in installed_lower:
+                return installed_lower[candidate.lower()]
+        for candidate in preferred:
+            base = candidate.split(":")[0].lower()
+            for m_low, m_orig in installed_lower.items():
+                if m_low.startswith(base):
+                    return m_orig
+        return self.installed_models[0]
+
+    def print_hardware_card(self):
+        table = Table(
+            title="[bold #00f0ff]◈ ADAPTIVE HARDWARE & MODEL PROFILE ◈[/bold #00f0ff]",
+            box=box.ROUNDED,
+            border_style="#7928ca"
+        )
+        table.add_column("Komponen", style="bold white", width=22)
+        table.add_column("Deteksi Sistem", style="#00f0ff")
+        table.add_column("Tuning Otomatis", style="#39ff14")
+
+        gpu_text = f"{self.gpu_name} ({self.vram_gb} GB VRAM)" if self.gpu_name else "CPU / Integrated GPU"
+        models_preview = ", ".join(self.installed_models[:4]) if self.installed_models else "Ollama offline (fallback)"
+        if len(self.installed_models) > 4:
+            models_preview += f" (+{len(self.installed_models) - 4} lagi)"
+
+        table.add_row("OS & Arsitektur", self.os_info, f"Tier: [bold]{self.tier}[/bold]")
+        table.add_row("CPU / Threads", f"{self.cpu_cores} Cores", f"num_thread = {self.num_thread}")
+        table.add_row("RAM Sistem", f"{self.ram_gb} GB", f"max_history = {self.max_history_turns} turns")
+        table.add_row("GPU / Akselerator", gpu_text, f"num_ctx = {self.num_ctx}")
+        table.add_row("Model Aktif", self.selected_model, f"max_iter = {self.max_iterations}")
+        table.add_row("Model Ollama Lokal", models_preview, "AUTO-SELECTED")
+
+        console.print()
+        console.print(table)
+        console.print()
 
 class ToolRegistry:
     def __init__(self):
@@ -76,11 +209,15 @@ class ToolRegistry:
 
     def execute(self, tool_name: str, arguments: Any) -> str:
         if tool_name not in self.tools:
-            return f"Error: Tool '{tool_name}' tidak ditemukan."
-        
+            available = ", ".join(sorted(self.tools.keys()))
+            return f"Error: Tool '{tool_name}' tidak ditemukan. Tool yang tersedia: {available}"
+
         if isinstance(arguments, str):
+            cleaned = arguments.strip()
+            if cleaned.startswith("```"):
+                cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
             try:
-                arguments = json.loads(arguments)
+                arguments = json.loads(cleaned)
             except Exception:
                 arguments = {}
 
@@ -148,7 +285,7 @@ class CyberIntelState:
         sikap = instructions.get(self.mode, "Mode analisis aktif.")
         return f"\n[STATUS KOGNITIF: Mode '{self.mode}' | Focus: {self.focus_level}% | Curiosity: {self.curiosity}%]\nPanduan respon: {sikap}"
 
-    def print_status_card(self):
+    def print_status_card(self, profile: DeviceProfiler = None):
         def bar(val):
             filled = int(val / 10)
             return "█" * filled + "░" * (10 - filled)
@@ -158,11 +295,14 @@ class CyberIntelState:
         table.add_column("Current State", style="#00f0ff")
         table.add_column("Level / Metric", style="green")
 
+        model_label = f"Ollama {profile.selected_model} ({profile.tier} Tier)" if profile else "Ollama Local Daemon"
+        hw_label = f"{profile.cpu_cores}C • {profile.ram_gb}GB RAM • ctx {profile.num_ctx}" if profile else "Adaptive"
+
         table.add_row("Active Mode", f"[bold #ff007f]{self.mode}[/bold #ff007f]", "[cyan]ONLINE[/cyan]")
         table.add_row("Analysis Focus", f"{self.focus_level}%", f"[#00f0ff]{bar(self.focus_level)}[/#00f0ff]")
         table.add_row("Intel Curiosity", f"{self.curiosity}%", f"[#39ff14]{bar(self.curiosity)}[/#39ff14]")
-        table.add_row("Primary Architecture", "Reverse Eng • NetSec • Algorithm Research", "[yellow]ARM64/x64[/yellow]")
-        table.add_row("Neural Core", "Ollama qwen2.5:7b Local Daemon", "[green]READY[/green]")
+        table.add_row("Primary Architecture", "Reverse Eng • NetSec • Algorithm Research", f"[yellow]{hw_label}[/yellow]")
+        table.add_row("Neural Core", model_label, "[green]READY[/green]")
 
         console.print()
         console.print(table)
@@ -306,26 +446,36 @@ ATURAN BAHASA & KOMUNIKASI (SANGAT KETAT):
 class SiennaAgent:
     def __init__(
         self,
-        model_name: str = "qwen2.5:7b",
+        profile: DeviceProfiler = None,
+        model_name: str = None,
         ollama_url: str = "http://127.0.0.1:11434/api/chat",
-        max_iterations: int = 5,
-        max_history_turns: int = 10
+        max_iterations: int = None,
+        max_history_turns: int = None
     ):
-        self.model_name = model_name
+        self.profile = profile or DeviceProfiler()
+        self.model_name = model_name or self.profile.selected_model
         self.ollama_url = ollama_url
-        self.max_iterations = max_iterations
-        self.max_history_turns = max_history_turns
+        self.num_ctx = self.profile.num_ctx
+        self.num_thread = self.profile.num_thread
+        self.max_iterations = max_iterations or self.profile.max_iterations
+        self.max_history_turns = max_history_turns or self.profile.max_history_turns
         self.registry = ToolRegistry()
         self.intel_state = CyberIntelState()
-        
+        self.memory_notes: List[str] = []
+
         self.messages: List[Dict[str, Any]] = [
             {"role": "system", "content": SIENNA_SYSTEM_PROMPT.strip()}
         ]
 
     def reset_history(self):
+        self.memory_notes.clear()
         self.messages = [
             {"role": "system", "content": SIENNA_SYSTEM_PROMPT.strip()}
         ]
+
+    def set_model(self, new_model: str):
+        self.model_name = new_model
+        self.profile.selected_model = new_model
 
     def save_bookmark(self, project_topic: str, caption: str) -> dict:
         snapshot = list(self.messages)
@@ -353,16 +503,33 @@ class SiennaAgent:
     def _truncate_history(self):
         if len(self.messages) > (self.max_history_turns + 1):
             system_msg = self.messages[0]
-            recent = self.messages[-self.max_history_turns:]
+            cutoff = len(self.messages) - self.max_history_turns
+            evicted = self.messages[1:cutoff]
+            for msg in evicted:
+                role = msg.get("role", "")
+                content = (msg.get("content") or "").strip().replace("\n", " ")
+                if role in ("user", "assistant") and content:
+                    snippet = content[:140] + ("..." if len(content) > 140 else "")
+                    self.memory_notes.append(f"[{role}] {snippet}")
+            self.memory_notes = self.memory_notes[-8:]
+            recent = self.messages[cutoff:]
             self.messages = [system_msg] + recent
 
     def run(self, user_prompt: str) -> str:
         self.intel_state.update(user_prompt)
 
         intel_context = self.intel_state.get_prompt_instruction()
+        memory_block = ""
+        if self.memory_notes:
+            memory_block = "\n[RINGKASAN MEMORI SESI SEBELUMNYA]:\n" + "\n".join(f"- {n}" for n in self.memory_notes)
+
         self.messages[0] = {
             "role": "system",
-            "content": f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}\n\n[PANDUAN BAHASA MUTLAK]: Kamu WAJIB menjawab 100% dalam BAHASA INDONESIA yang fasih, cerdas, dan profesional. DILARANG KERAS menggunakan karakter Hanzi / Mandarin baik di pemikiran, argumen tools, maupun respon akhir!"
+            "content": (
+                f"{SIENNA_SYSTEM_PROMPT.strip()}\n{intel_context}{memory_block}\n\n"
+                "[PANDUAN BAHASA MUTLAK]: Kamu WAJIB menjawab 100% dalam BAHASA INDONESIA yang fasih, cerdas, dan profesional. "
+                "DILARANG KERAS menggunakan karakter Hanzi / Mandarin baik di pemikiran, argumen tools, maupun respon akhir!"
+            )
         }
 
         self.messages.append({"role": "user", "content": user_prompt})
@@ -374,13 +541,14 @@ class SiennaAgent:
                 "messages": self.messages,
                 "tools": self.registry.schemas,
                 "stream": False,
+                "keep_alive": "10m",
                 "options": {
-                    "temperature": 0.5,
+                    "temperature": 0.4,
                     "repeat_penalty": 1.08,
                     "repeat_last_n": 64,
                     "top_p": 0.9,
-                    "num_thread": SAFE_CPU_THREADS,
-                    "num_ctx": 4096
+                    "num_thread": self.num_thread,
+                    "num_ctx": self.num_ctx
                 }
             }
 
@@ -422,7 +590,8 @@ class SiennaAgent:
         return "Analisis komputasi selesai dengan iterasi maksimum tercapai."
 
 
-sienna = SiennaAgent(model_name="qwen2.5:7b")
+device_profile = DeviceProfiler()
+sienna = SiennaAgent(profile=device_profile)
 instagram = InstagramEngine()
 
 # ================= TOOLS IMPLEMENTATION =================
@@ -591,23 +760,33 @@ def analisa_algoritma_internet(platform_atau_topik: str) -> str:
 
     return f"{catatan_arsitektur}\n\n[Real-time Telemetry & Search Intel]:\n{intel_search}"
 
-@sienna.registry.register(description="Menganalisis potongan instruksi assembly x86/x64, register state, dan flow control logic untuk reverse engineering.")
+@sienna.registry.register(description="Menganalisis potongan instruksi assembly x86/x64, register state, stack frame, syscall, dan indikasi anti-debugging untuk reverse engineering.")
 def analisa_assembly_x86(instruksi_asm: str) -> str:
     lines = [l.strip() for l in instruksi_asm.strip().split("\n") if l.strip()]
     analysis = []
-    
+
     for l in lines:
         lower = l.lower()
-        if "xor " in lower and any(r in lower for r in ["eax, eax", "rax, rax", "ebx, ebx"]):
-            analysis.append(f"• `{l}`: Zeroing register (mengosongkan register ke 0 dengan efisiensi tinggi tanpa memakan opcode panjang).")
-        elif lower.startswith("test ") or lower.startswith("cmp "):
+        if "xor " in lower and any(r in lower for r in ["eax, eax", "rax, rax", "ebx, ebx", "ecx, ecx", "edx, edx"]):
+            analysis.append(f"• `{l}`: Zeroing register (mengosongkan register ke 0 secara efisien).")
+        elif lower.startswith(("push ebp", "push rbp", "mov ebp, esp", "mov rbp, rsp", "leave", "ret")):
+            analysis.append(f"• `{l}`: Stack frame prologue/epilogue (pengaturan stack frame & pengembalian kontrol fungsi).")
+        elif lower.startswith(("syscall", "int 0x80", "int 80h", "sysenter")):
+            analysis.append(f"• `{l}`: System call langsung ke kernel OS (cek nomor syscall di RAX/EAX).")
+        elif any(k in lower for k in ["fs:[", "gs:[", "isdebuggerpresent", "checkremotedebuggerpresent", "rdtsc"]):
+            analysis.append(f"• `{l}`: Potensi teknik anti-debugging / akses TEB/PEB atau timing check.")
+        elif lower.startswith("nop"):
+            analysis.append(f"• `{l}`: No-Operation (padding alignment atau indikasi NOP-sled / instruksi yang di-patch).")
+        elif any(lower.startswith(op) for op in ["rol ", "ror ", "shl ", "shr ", "xor "]):
+            analysis.append(f"• `{l}`: Operasi bitwise/rotasi — sering digunakan pada routine dekripsi string, hashing, atau obfuscation.")
+        elif lower.startswith(("test ", "cmp ")):
             analysis.append(f"• `{l}`: Evaluasi kondisi logika; menyetel flag CPU (ZF, SF, OF) untuk penentuan branching.")
-        elif any(lower.startswith(j) for j in ["jz", "je", "jnz", "jne", "jg", "jl", "jle", "jge"]):
-            analysis.append(f"• `{l}`: Conditional jump (percabangan logika/if-else). Titik krusial untuk bypass validasi lisensi/anticheat jika di-patch ke NOP atau unconditional JMP.")
+        elif any(lower.startswith(j) for j in ["jz", "je", "jnz", "jne", "jg", "jl", "jle", "jge", "ja", "jb"]):
+            analysis.append(f"• `{l}`: Conditional jump (percabangan logika). Titik krusial analisis kontrol alur / validasi.")
         elif lower.startswith("call "):
-            analysis.append(f"• `{l}`: Pemanggilan subrutin fungsi. Cek konvensi pemanggilan (cdecl, stdcall, FastCall x64 via RCX, RDX, R8, R9).")
-        elif "ptr [" in lower:
-            analysis.append(f"• `{l}`: Memory dereference. Potensial pointer dereferencing; periksa batas buffer (out-of-bound access).")
+            analysis.append(f"• `{l}`: Pemanggilan subrutin fungsi. Cek calling convention (cdecl, stdcall, FastCall x64: RCX, RDX, R8, R9).")
+        elif "ptr [" in lower or ("[" in lower and "]" in lower):
+            analysis.append(f"• `{l}`: Memory dereference/akses pointer; periksa batas buffer (out-of-bound / UAF).")
         else:
             analysis.append(f"• `{l}`: Instruksi CPU standar.")
 
@@ -714,13 +893,157 @@ def kalkulasi_hash(teks: str, algoritma: str = "sha256") -> str:
     except Exception as e:
         return f"Error kriptografi: {e}"
 
-@sienna.registry.register(description="Membaca dan memeriksa file kode atau payload lokal untuk reverse engineering / audit.")
-def audit_file_lokal(nama_file: str) -> str:
+@sienna.registry.register(description="Membaca dan memeriksa file kode/log lokal berdasarkan rentang baris atau pencarian pola regex untuk audit keamanan dan reverse engineering.")
+def audit_file_lokal(nama_file: str, start_line: int = 1, end_line: int = 120, pattern: str = "") -> str:
     try:
-        with open(nama_file, "r", encoding="utf-8") as f:
-            return f.read()[:1500]
+        with open(nama_file, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+        total = len(lines)
+        if pattern.strip():
+            rx = re.compile(pattern, re.IGNORECASE)
+            matches = [f"L{idx}: {line.rstrip()}" for idx, line in enumerate(lines, 1) if rx.search(line)]
+            if not matches:
+                return f"Tidak ditemukan kecocokan pola '{pattern}' di {nama_file} ({total} baris)."
+            return f"Hasil pencarian '{pattern}' di {nama_file} ({len(matches)} cocok):\n" + "\n".join(matches[:50])
+
+        s = max(1, int(start_line))
+        e = min(total, max(s, int(end_line)))
+        if e - s > 150:
+            e = s + 150
+        chunk = [f"L{idx}: {lines[idx - 1].rstrip()}" for idx in range(s, e + 1)]
+        return f"Isi {nama_file} (baris {s}-{e} dari {total}):\n" + "\n".join(chunk)
     except Exception as e:
         return f"File tidak bisa diakses: {e}"
+
+
+@sienna.registry.register(description="Melakukan inspeksi statis pada file atau biner lokal: deteksi magic header (PE/ELF/Mach-O/ZIP/PDF), hash MD5/SHA256, entropi Shannon (deteksi packing/enkripsi), dan ekstraksi string penting.")
+def inspeksi_biner_statis(nama_file: str, min_string_len: int = 5) -> str:
+    try:
+        with open(nama_file, "rb") as f:
+            data = f.read()
+    except Exception as e:
+        return f"Gagal membaca file biner: {e}"
+
+    size = len(data)
+    md5_hex = hashlib.md5(data).hexdigest()
+    sha256_hex = hashlib.sha256(data).hexdigest()
+
+    # Deteksi magic header
+    file_type = "Unknown / Raw Data"
+    if data.startswith(b"MZ"):
+        file_type = "Windows PE/COFF Executable/DLL (MZ)"
+    elif data.startswith(b"\x7fELF"):
+        file_type = "Linux ELF Binary"
+    elif data[:4] in (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe"):
+        file_type = "macOS Mach-O Binary"
+    elif data.startswith(b"PK\x03\x04"):
+        file_type = "ZIP / APK / DOCX Archive"
+    elif data.startswith(b"%PDF"):
+        file_type = "PDF Document"
+    elif data.startswith(b"\x89PNG"):
+        file_type = "PNG Image"
+
+    # Hitung Shannon entropy (0.0 - 8.0)
+    entropy = 0.0
+    if size > 0:
+        counts = [0] * 256
+        for b in data:
+            counts[b] += 1
+        for c in counts:
+            if c:
+                p = c / size
+                entropy -= p * math.log2(p)
+    entropy_note = "Tinggi (indikasi packed/terenkripsi/terkompresi)" if entropy >= 7.0 else "Normal (kode/teks tidak terkompresi)"
+
+    # Ekstrak ASCII strings
+    min_len = max(4, min(20, int(min_string_len)))
+    raw_strings = re.findall(rb"[\x20-\x7e]{" + str(min_len).encode() + rb",}", data)
+    decoded_strings = []
+    seen = set()
+    for s in raw_strings:
+        txt = s.decode("ascii", errors="ignore").strip()
+        if txt and txt not in seen:
+            seen.add(txt)
+            decoded_strings.append(txt)
+        if len(decoded_strings) >= 35:
+            break
+
+    return (
+        f"[STATIC BINARY INSPECTION: {nama_file}]\n"
+        f"• Tipe File : {file_type}\n"
+        f"• Ukuran    : {size:,} bytes\n"
+        f"• MD5       : {md5_hex}\n"
+        f"• SHA256    : {sha256_hex}\n"
+        f"• Entropi   : {entropy:.2f}/8.00 ({entropy_note})\n"
+        f"• Sampel Strings ({len(decoded_strings)} teratas):\n  " + "\n  ".join(decoded_strings[:20])
+    )
+
+
+@sienna.registry.register(description="Melakukan decoding/encoding teks untuk analisis forensik & reverse engineering (base64_decode, base64_encode, hex_decode, hex_encode, url_decode, rot13, atau auto).")
+def dekode_analisis_data(data: str, metode: str = "auto") -> str:
+    m = metode.lower().strip()
+    results = []
+
+    def _try_b64(val: str):
+        padded = val.strip() + "=" * ((4 - len(val.strip()) % 4) % 4)
+        return base64.b64decode(padded, validate=True).decode("utf-8", errors="replace")
+
+    if m == "base64_encode":
+        return "Base64 Encode: " + base64.b64encode(data.encode("utf-8")).decode("ascii")
+    if m == "hex_encode":
+        return "Hex Encode: " + data.encode("utf-8").hex()
+    if m == "base64_decode":
+        try:
+            return "Base64 Decode: " + _try_b64(data)
+        except Exception as e:
+            return f"Gagal Base64 decode: {e}"
+    if m == "hex_decode":
+        try:
+            clean_hex = re.sub(r"[^0-9a-fA-F]", "", data)
+            return "Hex Decode: " + bytes.fromhex(clean_hex).decode("utf-8", errors="replace")
+        except Exception as e:
+            return f"Gagal Hex decode: {e}"
+    if m == "url_decode":
+        return "URL Decode: " + urllib.parse.unquote(data)
+    if m == "rot13":
+        return "ROT13: " + codecs.decode(data, "rot_13")
+
+    # Auto mode: coba semua decoder aman
+    try:
+        results.append(f"• Base64 : {_try_b64(data)}")
+    except Exception:
+        pass
+    try:
+        clean_hex = re.sub(r"[^0-9a-fA-F]", "", data)
+        if len(clean_hex) >= 2 and len(clean_hex) % 2 == 0:
+            results.append(f"• Hex    : {bytes.fromhex(clean_hex).decode('utf-8', errors='replace')}")
+    except Exception:
+        pass
+    url_dec = urllib.parse.unquote(data)
+    if url_dec != data:
+        results.append(f"• URL    : {url_dec}")
+    results.append(f"• ROT13  : {codecs.decode(data, 'rot_13')}")
+    return "Hasil Analisis Dekode:\n" + "\n".join(results)
+
+
+@sienna.registry.register(description="Membaca isi teks bersih dari URL halaman web publik (misalnya artikel CVE, writeup keamanan, atau dokumentasi algoritma) untuk analisis mendalam.")
+def baca_halaman_web(url: str) -> str:
+    if not url.startswith(("http://", "https://")):
+        return "Error: URL harus diawali http:// atau https://"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    }
+    try:
+        res = requests.get(url, headers=headers, timeout=10)
+        if res.status_code != 200:
+            return f"Gagal membaca halaman (HTTP {res.status_code})."
+        soup = BeautifulSoup(res.text, "html.parser")
+        for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+            tag.decompose()
+        text = "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
+        return f"[Konten Web: {url}]\n{text[:3000]}"
+    except Exception as e:
+        return f"Gagal mengambil konten URL: {e}"
 
 
 # ================= AESTHETIC TERMINAL INTERFACE & EASTER EGGS =================
@@ -882,7 +1205,7 @@ def print_sienna_banner():
         banner_content,
         border_style=terminal_theme.border_color,
         box=box.DOUBLE,
-        subtitle="[bold #39ff14]◈ KERNEL v2.5 • LLM QWEN-7B ACTIVE ◈[/bold #39ff14]",
+        subtitle=f"[bold #39ff14]◈ KERNEL v3.0 • {device_profile.selected_model.upper()} ({device_profile.tier} TIER) ◈[/bold #39ff14]",
         subtitle_align="right"
     ))
 
@@ -891,6 +1214,8 @@ def print_sienna_banner():
     menu_table.add_column("Description", style="dim white")
 
     menu_table.add_row("/status", "Tampilkan kartu diagnostik kognitif & fokus keamanan siber Sienna")
+    menu_table.add_row("/hardware", "Lihat deteksi spek device (CPU/RAM/GPU) & profil AI adaptif")
+    menu_table.add_row("/model <nama>", "Ganti model Ollama aktif secara manual")
     menu_table.add_row("/grafik", "Panduan meminta pembuatan grafik visualisasi data (bar, line, pie)")
     menu_table.add_row("/instagram", "Periksa feed riset & daftar checkpoint bookmark @sienna.hex")
     menu_table.add_row("/resume <id>", "Load & lanjutkan kembali projek/chat dari nomor checkpoint")
@@ -922,7 +1247,22 @@ if __name__ == "__main__":
                 continue
 
             if user_input.lower() in ["/status", "status", "/intel", "cek status"]:
-                sienna.intel_state.print_status_card()
+                sienna.intel_state.print_status_card(device_profile)
+                continue
+
+            if user_input.lower() in ["/hardware", "/spec", "hardware", "spec"]:
+                device_profile.print_hardware_card()
+                continue
+
+            if user_input.lower().startswith("/model"):
+                parts = user_input.split(" ", 1)
+                if len(parts) > 1 and parts[1].strip():
+                    new_m = parts[1].strip()
+                    sienna.set_model(new_m)
+                    console.print(f"\n[bold #39ff14]✓ Model aktif diubah ke:[/bold #39ff14] [bold #00f0ff]{new_m}[/bold #00f0ff]\n")
+                else:
+                    avail = ", ".join(device_profile.installed_models) if device_profile.installed_models else "Tidak terdeteksi (Ollama offline)"
+                    console.print(f"\n[bold #00f0ff]Model aktif:[/bold #00f0ff] {sienna.model_name}\n[dim]Tersedia di Ollama: {avail}[/dim]\nGunakan: [cyan]/model <nama_model>[/cyan]\n")
                 continue
 
             if user_input.lower() in ["/grafik", "grafik", "chart"]:
